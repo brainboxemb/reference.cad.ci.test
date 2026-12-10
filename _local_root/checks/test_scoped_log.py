@@ -33,7 +33,7 @@ class ScopedLogAcceptance(unittest.TestCase):
             def git(*args):
                 return subprocess.check_output(["git", "-C", str(remote), *args])
 
-            git("fetch", "--no-tags", "--depth=1", f"https://github.com/{REPO}.git", SEED)
+            git("fetch", "--no-tags", f"https://github.com/{REPO}.git", SEED)
             git("update-ref", "refs/heads/log", SEED)
 
             def read(commit, path):
