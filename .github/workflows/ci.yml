@@ -213,7 +213,7 @@ jobs:
       contents: read
       actions: read
     env:
-      COLLECTOR_SHA: 9d38f5e134f176cc41f48b49972f5efbcdc8a5fc
+      COLLECTOR_SHA: 7c36710d1ff52946e0681798788a0d53f43c7a66
       FIXTURE_RUN_ID: "48561022293"
       FIXTURE_ATTEMPT: "1"
     steps:
