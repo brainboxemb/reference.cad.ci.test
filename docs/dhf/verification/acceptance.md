@@ -15,7 +15,7 @@ Each fixture has a consumer `root/` and an independent `test/` directory. Instal
 | Reference selection | Resolve the requested branch and record the exact revision | Every installed file belongs to that revision |
 | Installation | Assemble and install the snapshot; compare hashes and inventory | No missing, changed or extra reference files |
 | Project selection | Use library, CAD and tool fixtures | Correct project selection and separate outputs |
-| CI Job | [Minimal Test Plan](../../../fixtures/minimal/test/TEST_PLAN.md) | Success, failure, skip and parallel results match; cancellation plan is valid |
+| CI Job | [Minimal Test Plan](../../../fixtures/minimal/test/TEST_PLAN.md) | Success, failure, skip and parallel results match; ordered mock calls return the specified sequence; cancellation plan is valid |
 | LOG | Read the current Scenario results with controlled GitHub responses; append to a temporary archive | Correct run/attempt, task results and scope; public metadata only; repeat does not change archive |
 | Pages | Build and check the installed website | Expected pages exist; no deployment |
 

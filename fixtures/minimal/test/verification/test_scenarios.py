@@ -20,20 +20,16 @@ spec.loader.exec_module(scenario)
 
 
 class ScenarioTests(unittest.TestCase):
-    def test_actual_scenario_jobs(self):
-        for name in ("success", "failure", "skipped", "parallel"):
-            with self.subTest(scenario=name), tempfile.TemporaryDirectory() as tmp:
-                out = Path(tmp)
-                data = scenario.load(ROOT, name)
-                job = resolve(CONSUMER, "minimal", name, data["job"]["tasks"],
-                              scheduler=data["job"]["scheduler"])
-                import json
-                plan = out / "job.json"
-                plan.write_text(json.dumps(job))
-                with scenario.root_behaviour(data):
-                    result = execute_job(CONSUMER, job, out / "results")
-                self.assertEqual(data["expected"]["conclusion"], result["conclusion"])
-                scenario.verify(ROOT, name, plan, out / "results")
+    def test_ordered_mock_responses_through_ci_runner(self):
+        data = scenario.load(ROOT, "sequence")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "sequence"
+            result = scenario.execute_scenario(ROOT, "sequence", out)
+            self.assertEqual(data["expected"]["conclusion"], result["conclusion"])
+            scenario.verify(ROOT, "sequence", out / "job.json", out / "results")
+            actual = [json.loads((out / "results" / ident / "task-result.json").read_text())["exit_code"]
+                      for ident in ("first", "omitted", "second", "third")]
+            self.assertEqual([0, 0, 0, 1], actual)
 
     def test_no_task_registry(self):
         self.assertFalse((CONSUMER / "tasks.yml").exists())

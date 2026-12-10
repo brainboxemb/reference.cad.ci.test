@@ -20,6 +20,12 @@ Every Scenario supplies three independent sections:
 
 The first supported action is `test`, using the actual installed CI Job implementation. Both success and failure use exactly the same Job request and root test code. The external test supplies root behavior through a scoped process environment variable. The root owns the mock and does not import the external test. The reference runner starts real test subprocesses and observes their actual exit status. The Scenario selects existing unittest files by name: `consumer` selects `tests/test_consumer.py`, `secondary` selects `tests/test_secondary.py`. The reference resolves these directly; no tasks.yml or replacement registry exists. Verify the absent registry and the exact local ci.yml/build.yml configuration hashes. Build, publication and timeout behavior are not implemented by this slice.
 
+## Mocked module calls
+
+The Scenario can alternatively supply `mock` instead of `root.behaviour`. [sequence.yml](scenarios/sequence.yml) defines ordered exit codes for the existing Python test process call, using `unittest.mock.patch` and `side_effect`. The top-level Python CI entrypoint runs the real planning, scheduler, task selection and result recording. No consumer test subprocess is started in this case.
+
+The local sequence test requests three selected calls to the same test and one unselected call. The selected calls return 0, 0 and 1; the skipped task must not consume a response. Verify all four task receipts, overall failure, call order and exactly three calls. Ordered effects are supported only with the sequential scheduler. Unknown mock targets and invalid response types are rejected. The independent verification runs this case separately from the real-process baseline and its LOG artifact. Build and other external dependencies are not implemented or mocked yet.
+
 ## Test cases
 
 | Scenario | Input | Expected |
@@ -30,7 +36,7 @@ The first supported action is `test`, using the actual installed CI Job implemen
 | [parallel](scenarios/parallel.yml) | Three selected tasks: primary, secondary, primary; mocked codes 0, 1, 0 | Failure; three receipts with success, failure, success |
 | [cancel](scenarios/cancel.yml) | Same primary operation, 90-second mocked delay | Separate workflow cancellation; no fabricated completion |
 
-The Scenario YAML files are the exact inputs and expectations. [scenario.py](scenario.py) controls the run and independently verifies Job identity, selected tasks, plan digest, receipts and actual exit status. [test_scenarios.py](verification/test_scenarios.py) verifies the installed consumer roots and finite cases; cancellation planning is checked without waiting. Actual cancellation is a separate lifecycle test.
+The Scenario YAML files are the exact inputs and expectations. [scenario.py](scenario.py) calls the installed top-level CI entrypoint and independently verifies Job identity, selected tasks, plan digest, receipts and actual exit status. [test_scenarios.py](verification/test_scenarios.py) checks the installed roots, the same-Job input changes and the ordered mock sequence. The four real-process baseline cases are executed once by the suite; cancellation planning is checked without waiting. Actual cancellation is a separate lifecycle test.
 
 ## Acceptance and timing
 Baseline runs the four finite scenarios on one runner (four Jobs, seven task receipts, six selected tasks). Measure installation separately from scenario planning, execution and verification. Retain the actual receipts and suite timing. Keep asynchronous LOG and repository-local tests separate. No reference release, product adoption or performance claim until the exact candidate has passed.
