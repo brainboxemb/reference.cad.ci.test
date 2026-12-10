@@ -60,7 +60,7 @@ class IntegratedSnapshotTests(unittest.TestCase):
     def test_complete_tracked_python_inventory(self):
         selected = json.loads(Path("reference/distribution/selection.json").read_text())
         tracked = subprocess.check_output(["git", "-C", "reference", "ls-files", "-z", "--", "modules"])
-        paths = {p for p in tracked.decode("utf-8").split("\\0")
+        paths = {p for p in tracked.decode("utf-8").split("\0")
                  if len(PurePosixPath(p).parts) >= 4
                  and PurePosixPath(p).parts[2] in ("src", "tests") and p.endswith(".py")}
         self.assertTrue(paths)
