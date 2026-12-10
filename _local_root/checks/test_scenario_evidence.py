@@ -113,3 +113,27 @@ class FailedParallelEvidence(unittest.TestCase):
             self.assertLess(row["started_at"], fail["completed_at"])
             self.assertGreater(row["completed_at"], fail["started_at"])
         self.assertEqual("success", observed[149332025672]["conclusion"])
+
+
+class SingleRunnerBaselineEvidence(unittest.TestCase):
+    def test_grouped_suite_and_performance_baseline(self):
+        folders = list(Path("scenario-log-baseline").iterdir())
+        self.assertEqual(1, len(folders))
+        root = folders[0]
+        read = lambda name: json.loads((root / name).read_text())
+        m = read("manifest.json")
+        self.assertEqual((48598925587, 1), (m["run_id"], m["attempt"]))
+        self.assertEqual("7823c77087e71ab4a98924ee6d3a5a228a9438d1", m["head_sha"])
+        self.assertEqual("success", m["conclusion"])
+        self.assertEqual(16431085170, m["job_plan"]["artifact_id"])
+        timing = read("timing.json")
+        self.assertEqual(14, timing["wall_seconds"])
+        self.assertEqual(1, timing["jobs_total_observed"])
+        self.assertAlmostEqual(0.628, timing["suite"]["elapsed_seconds"], places=3)
+        self.assertEqual(7, len(timing["task_spans"]))
+        outcomes = read("results.json")["producer_results"]["scenarios"]
+        self.assertEqual(["success", "failure", "skipped", "parallel"], [r["scenario"] for r in outcomes])
+        self.assertEqual(["success", "failure", "success", "failure"], [r["conclusion"] for r in outcomes])
+        self.assertEqual(["success", "skipped"], [t["status"] for t in outcomes[2]["tasks"]])
+        self.assertEqual(["success", "failure", "success"], [t["status"] for t in outcomes[3]["tasks"]])
+        self.assertEqual(1, len(read("results.json")["jobs"]))

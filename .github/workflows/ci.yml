@@ -408,6 +408,18 @@ jobs:
           --collector-revision "$COLLECTOR_SHA"
           --output scenario-log-failure
           --collect-job
+      - name: Collect the measured single-runner baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
+        run: >-
+          python -m cad_reference_run_evidence.publish
+          --repository "$GITHUB_REPOSITORY"
+          --run-id 48598925587
+          --attempt 1
+          --collector-revision "$COLLECTOR_SHA"
+          --output scenario-log-baseline
+          --collect-job
       - name: Independently verify Job and observed task results
         run: python -m unittest discover -s _local_root/checks -p test_scenario_evidence.py -v
       - name: Verify Scenario and LOG workflow structure
@@ -424,6 +436,7 @@ jobs:
             log-public/
             scenario-log/
             scenario-log-failure/
+            scenario-log-baseline/
           if-no-files-found: warn
       - name: Retain current producer receipt
         if: always()
