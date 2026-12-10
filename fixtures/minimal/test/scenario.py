@@ -15,7 +15,7 @@ import yaml
 
 
 def load(root, scenario):
-    if scenario not in {"success", "failure", "skipped", "parallel", "cancel", "sequence"}:
+    if scenario not in {"success", "failure", "skipped", "parallel", "cancel", "sequence", "process_error"}:
         raise ValueError("unknown scenario")
     path = root / "fixtures/minimal/test/scenarios" / (scenario + ".yml")
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -47,10 +47,12 @@ def load(root, scenario):
             raise ValueError("invalid mock definition")
         effects = definition["side_effect"]
         if (not isinstance(effects, list) or not effects or len(effects) > 16
-                or any(not isinstance(effect, dict) or set(effect) != {"return"}
-                       or type(effect["return"]) is not int
-                       or effect["return"] not in (0, 1) for effect in effects)):
-            raise ValueError("mock responses must contain exit codes 0 or 1")
+                or any(not isinstance(effect, dict) or not (
+                           (set(effect) == {"return"} and type(effect["return"]) is int
+                            and 0 <= effect["return"] <= 255)
+                           or effect == {"raise": "FileNotFoundError"})
+                       for effect in effects)):
+            raise ValueError("mock responses must contain an exit code or FileNotFoundError")
         fields.add("calls")
         if (not isinstance(expected, dict) or expected.get("calls") != {"test.execute": len(effects)}
                 or type(expected["calls"]["test.execute"]) is not int):
@@ -148,7 +150,7 @@ def verify(root, scenario, plan_path, result_dir):
 
 def execute_scenario(root, name, output):
     """Run the actual CI entrypoint with either a real or mocked process call."""
-    from cad_reference_ci import ci, jobs
+    from cad_reference_ci import ci, runner
 
     consumer = root.resolve() / "fixtures/minimal/root"
     if not Path(ci.__file__).resolve().is_relative_to(consumer / "modules/ci/src"):
@@ -160,10 +162,15 @@ def execute_scenario(root, name, output):
 
     # The existing subprocess adapter returns None on success and raises
     # CalledProcessError on failure. Only this test translates YAML exit codes.
-    effects = [None if row["return"] == 0 else
-               subprocess.CalledProcessError(row["return"], ["python", "-m", "unittest"])
-               for row in data["mock"]["test.execute"]["side_effect"]]
-    with patch.object(jobs, "execute_python_tests", autospec=True, side_effect=effects) as execute:
+    effects = []
+    for row in data["mock"]["test.execute"]["side_effect"]:
+        if "raise" in row:
+            effects.append(FileNotFoundError("Python test process unavailable"))
+        elif row["return"] == 0:
+            effects.append(None)
+        else:
+            effects.append(subprocess.CalledProcessError(row["return"], ["python", "-m", "unittest"]))
+    with patch.object(runner, "execute_python_tests", autospec=True, side_effect=effects) as execute:
         result = ci.run_job(consumer, "minimal", name, data["job"], output)
         if execute.call_count != data["expected"]["calls"]["test.execute"]:
             raise AssertionError("incorrect number of test process calls")
@@ -193,8 +200,8 @@ def suite(root, output, reference, branch, selection):
     state = json.loads((consumer / ".reference/installed.json").read_text())
     if state["source_sha"] != reference_sha:
         raise RuntimeError("installed consumer reference revision differs")
-    if selection == "sequence":
-        raise ValueError("mocked sequence is a local verification case, not a live workflow scenario")
+    if selection != "baseline" and "mock" in load(root, selection):
+        raise ValueError("mocked cases are local verification cases, not live workflow scenarios")
     names = ("success", "failure", "skipped", "parallel") if selection == "baseline" else (selection,)
     summary = []
     for name in names:

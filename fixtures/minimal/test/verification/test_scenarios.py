@@ -31,6 +31,16 @@ class ScenarioTests(unittest.TestCase):
                       for ident in ("first", "omitted", "second", "third")]
             self.assertEqual([0, 0, 0, 1], actual)
 
+    def test_process_start_error_does_not_skip_following_tasks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "process_error"
+            result = scenario.execute_scenario(ROOT, "process_error", out)
+            self.assertEqual("failure", result["conclusion"])
+            scenario.verify(ROOT, "process_error", out / "job.json", out / "results")
+            actual = [json.loads((out / "results" / ident / "task-result.json").read_text())["exit_code"]
+                      for ident in ("first", "second", "third")]
+            self.assertEqual([0, 1, 0], actual)
+
     def test_no_task_registry(self):
         self.assertFalse((CONSUMER / "tasks.yml").exists())
         data = scenario.load(ROOT, "success")

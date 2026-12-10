@@ -5,10 +5,13 @@ import os
 from pathlib import Path, PurePosixPath
 import subprocess
 import unittest
+from unittest.mock import patch
+import yaml
 from zipfile import ZipFile
 
 import cad_reference_ci
 import cad_reference_release
+from cad_reference_ci import ci, runner
 from cad_reference_ci.items import discover_modules
 from cad_reference_ci.module_checks import plan
 from cad_reference_ci.roots import load_roots
@@ -49,7 +52,7 @@ class IntegratedSnapshotTests(unittest.TestCase):
             expected, marked = stamp(target, source, os.environ["INTEGRATED_VERSION"])
             self.assertTrue(marked)
             self.assertEqual(expected, (Path("copied-reference") / target).read_bytes())
-        self.assertIn(b"cad_reference_ci.module_checks",
+        self.assertIn(b"cad_reference_ci.ci --modules",
                       Path("copied-reference/.github/workflows/ci.yml").read_bytes())
         self.assertNotIn(b"_local_root", Path("copied-reference/.github/workflows/ci.yml").read_bytes())
         self.assertIn(b"_local_root/modules/ci/src/ci.py",
@@ -76,3 +79,29 @@ class IntegratedSnapshotTests(unittest.TestCase):
         modules = discover_modules(copied, load_roots(copied))
         self.assertEqual({"branch-cleanup", "ci", "merge-policy", "release", "run-evidence"},
                          {module.id for module in modules})
+
+    def test_consumer_workflow_uses_single_module_runner(self):
+        workflow = yaml.load(Path("copied-reference/.github/workflows/ci.yml").read_text(),
+                             Loader=yaml.BaseLoader)
+        jobs = workflow["jobs"]
+        self.assertEqual({"modules", "pages"}, set(jobs))
+        self.assertNotIn("strategy", jobs["modules"])
+        self.assertNotIn("needs", jobs["modules"])
+        steps = jobs["modules"]["steps"]
+        self.assertEqual(1, sum(step.get("run") == "python -m cad_reference_ci.ci --modules"
+                                for step in steps))
+        self.assertEqual("./.github/workflows/pages.yml", jobs["pages"]["uses"])
+
+    def test_installed_module_runner_calls_every_module_after_failure(self):
+        copied = Path("copied-reference").resolve()
+        expected = ["branch-cleanup", "ci", "merge-policy", "release", "run-evidence"]
+        with patch.object(runner, "install_dependencies", autospec=True) as install, \
+                patch.object(runner, "execute_python_tests", autospec=True,
+                             side_effect=[None, FileNotFoundError("python"), None, None, None]) as run:
+            with self.assertRaises(FileNotFoundError):
+                ci.run_modules(copied)
+            install.assert_called_once()
+            self.assertEqual(expected, [call.args[0].parent.name for call in run.call_args_list])
+            for call in run.call_args_list:
+                self.assertEqual(call.args[0].parent / "tests", call.args[1])
+                self.assertTrue(call.args[0].is_relative_to(copied))
