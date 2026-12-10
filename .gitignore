@@ -1,4 +1,6 @@
+/reference/
+/root-planner/
+/reference-candidate.zip
+/build/
 __pycache__/
 *.pyc
-/reference/
-/build/

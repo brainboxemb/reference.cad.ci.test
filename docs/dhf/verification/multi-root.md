@@ -13,3 +13,5 @@ Root ci.yml owns repository policy and project locations. Common modules and wor
 Required output isolation: build/<scope>/<project>/ and the matching site scope/project routes. No root may overwrite another root's evidence. Root change selection, shared changes, branch validation, multiple simultaneous failures, and single-root compatibility must be verified. No live CAD geometry is claimed by this minimal data fixture; engine-backed acceptance comes later.
 
 Current status: initial fixture; shared multi-root planner and execution are not yet qualified. The existing snapshot acceptance workflow is unchanged.
+
+Independent read-only qualification is configured against exact unpublished planner revision `54d7380f7fc0194e4cce7f665e80fba11d3e81cc`. This job uses the candidate planner checkout to test real local fixture roots; it is not the final snapshot-distribution gate. Library and tool fixtures also have smoke tests. The CAD fixture has expected values only, pending engine-backed execution.

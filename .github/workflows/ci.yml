@@ -72,3 +72,36 @@ jobs:
           name: reference-candidate
           path: reference-candidate.zip
           if-no-files-found: error
+  multi-root:
+    name: Independent multi-root planning acceptance
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out acceptance fixture
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check out exact unpublished CI planner candidate
+        uses: actions/checkout@v7
+        with:
+          repository: brainboxemb/reference.cad.ci
+          ref: 54d7380f7fc0194e4cce7f665e80fba11d3e81cc
+          path: root-planner
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install runtime dependencies
+        run: python -m pip install PyYAML==6.0.2
+      - name: Verify multi-root fixture
+        env:
+          PYTHONPATH: root-planner/modules/ci/src
+        run: python -m unittest discover -s checks -p test_multi_root.py -v
+      - name: Verify library fixture
+        env:
+          PYTHONPATH: lib/src
+        run: python -m unittest discover -s lib/tests -v
+      - name: Verify tool fixture
+        env:
+          PYTHONPATH: tool/src
+        run: python -m unittest discover -s tool/tests -v
