@@ -1,0 +1,73 @@
+{
+  "attempt": 1,
+  "base_ref": null,
+  "base_sha": null,
+  "collector_revision": "58a4bf18ffe11b8057d0530d801fb88d4ce9f421",
+  "completeness": "partial",
+  "conclusion": "success",
+  "context": "main",
+  "display_name": "20261210T181744Z_0060s_main_ci_48614483188_a1",
+  "event": "push",
+  "files": [
+    {
+      "path": "configuration.json",
+      "sha256": "2f51d7d2f1606dbbc520a4cf8c36405ca7cbcddb09c2de2f910cbb56d63af5cc",
+      "size": 109
+    },
+    {
+      "path": "decisions.json",
+      "sha256": "2f51d7d2f1606dbbc520a4cf8c36405ca7cbcddb09c2de2f910cbb56d63af5cc",
+      "size": 109
+    },
+    {
+      "path": "plan.json",
+      "sha256": "2f51d7d2f1606dbbc520a4cf8c36405ca7cbcddb09c2de2f910cbb56d63af5cc",
+      "size": 109
+    },
+    {
+      "path": "results.json",
+      "sha256": "c6b8eb24eb4a8e7a266b2ab23b3a8ada126311ae08f24fad780820c844b926de",
+      "size": 333
+    },
+    {
+      "path": "summary.md",
+      "sha256": "286161bec5d7b609bc252a275e75a057650d8de787a721a1506a3c3232543a8a",
+      "size": 479
+    },
+    {
+      "path": "timing.json",
+      "sha256": "c6e5e7b064088a069c2550fa0032fa872463477689ee4495e9226a2e20d83b5f",
+      "size": 694
+    }
+  ],
+  "head_ref": null,
+  "head_sha": "71b06461f7042c3078b7199bd957336ca91cf867",
+  "kind": "run-evidence",
+  "missing": [
+    "configuration",
+    "plan",
+    "decisions",
+    "producer-results",
+    "task-spans",
+    "tested-tree",
+    "workflow-revision",
+    "raw-log-observation",
+    "retained-raw-logs"
+  ],
+  "naming": {
+    "duration_basis": "completed_attempt_updated_at_proxy",
+    "timestamp_basis": "run_started_at"
+  },
+  "pr_association": null,
+  "pr_number": null,
+  "publication_profile": "github-observed-metadata-only",
+  "repository": "brainboxemb/reference.cad.ci.test",
+  "repository_id": 1491288517,
+  "run_id": 48614483188,
+  "run_url": "https://github.com/brainboxemb/reference.cad.ci.test/actions/runs/48614483188/attempts/1",
+  "schema": 1,
+  "scope": "main",
+  "tested_tree": null,
+  "workflow": "ci",
+  "workflow_path": ".github/workflows/ci.yml"
+}
