@@ -10,6 +10,8 @@ from cad_reference_run_evidence.archive import LocalArchive
 from cad_reference_run_evidence.github import GitHub
 from cad_reference_run_evidence.health import health_report, window_health_report
 from cad_reference_run_evidence.recovery import recover_local
+from cad_reference_run_evidence.scope_report import markdown, scope_report
+from time import perf_counter
 
 
 REPO = "brainboxemb/reference.cad.ci.test"
@@ -42,6 +44,48 @@ class LogHealthAcceptance(unittest.TestCase):
             subprocess.run(["git", "-C", str(repo), "update-ref", "refs/heads/log", SEED],
                            check=True)
             archive = LocalArchive(repo, scopes=SCOPES)
+            started = perf_counter()
+            performance = scope_report(archive, REPO, 1491288517)
+            report_seconds = perf_counter() - started
+            self.assertEqual(SEED, performance["archive_commit"])
+            self.assertEqual(7, performance["archive_records"])
+            local = performance["scopes"]["_local_root"]
+            minimal = performance["scopes"]["fixtures/minimal"]
+            self.assertEqual((5, 2), (local["attempts"], minimal["attempts"]))
+            self.assertEqual({"failure": 1, "success": 4}, local["conclusions"])
+            self.assertEqual({"success": 2}, minimal["conclusions"])
+            self.assertEqual({"not-recorded": 5}, local["reference_availability_at_collection"])
+            self.assertEqual({"not-recorded": 2}, minimal["reference_availability_at_collection"])
+            groups = {(scope, group["context"], group["conclusion"]): group
+                      for scope, summary in performance["scopes"].items()
+                      for group in summary["groups"]}
+            expected_groups = {
+                ("_local_root", "main", "success"): (2, (60, 61, 62), (57, 58, 59), (2, 2.5, 3)),
+                ("_local_root", "pr", "success"): (2, (67, 69, 71), (64, 66, 68), (2, 2.5, 3)),
+                ("_local_root", "pr", "failure"): (1, (56, 56, 56), (54, 54, 54), (1, 1, 1)),
+                ("fixtures/minimal", "other", "success"): (2, (15, 15.5, 16), (11, 11.5, 12), (2, 2.5, 3)),
+            }
+            self.assertEqual(set(expected_groups), set(groups))
+            for key, (count, wall, elapsed, queue) in expected_groups.items():
+                group = groups[key]
+                self.assertEqual(count, group["attempts"])
+                for metric, values in (("wall_proxy_seconds", wall),
+                                       ("job_elapsed_sum_seconds", elapsed),
+                                       ("job_queue_sum_seconds", queue),
+                                       ("run_queue_seconds", (0, 0, 0)),
+                                       ("job_count", (1, 1, 1))):
+                    minimum, median, maximum = values
+                    self.assertEqual({"samples": count, "missing": 0, "min": minimum,
+                                      "median": median, "max": maximum}, group["metrics"][metric])
+            rendered = markdown(performance)
+            self.assertIn("## _local_root", rendered)
+            self.assertIn("## fixtures/minimal", rendered)
+            self.assertIn("15.5 [15–16] (2/2)", rendered)
+            self.assertEqual(["producer-phase-timing", "runner-setup-time", "LOG-collection-duration"],
+                             performance["not_measured"])
+            self.assertEqual(SEED, archive.head())
+            print(f"LOG scope report: {report_seconds:.3f} s")
+            print(rendered)
             client = GitHub(REPO, os.environ["GH_TOKEN"])
             report = health_report(archive, client, REPO, 1491288517,
                                    sorted({run for run, _ in EXPECTED}))
