@@ -285,8 +285,6 @@ jobs:
       actions: read
     env:
       COLLECTOR_SHA: ${{ needs.resolve.outputs.sha }}
-      FIXTURE_RUN_ID: "48561022293"
-      FIXTURE_ATTEMPT: "1"
     steps:
       - name: Check out acceptance fixture
         uses: actions/checkout@v7
@@ -304,126 +302,10 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Capture current original event and configuration
-        env:
-          PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
-        run: >-
-          python -m cad_reference_run_evidence.capture
-          --config ci.yml
-          --output log-producer/receipt.json
-      - name: Collect exact completed attempt
+      - name: Run independent evidence checks
         env:
           GH_TOKEN: ${{ github.token }}
-          PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
-        run: >-
-          python -m cad_reference_run_evidence
-          --repository "$GITHUB_REPOSITORY"
-          --run-id "$FIXTURE_RUN_ID"
-          --attempt "$FIXTURE_ATTEMPT"
-          --collector-revision "$COLLECTOR_SHA"
-          --output log
-          --observe-logs
-      - name: Collect exact failed attempt
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
-        run: >-
-          python -m cad_reference_run_evidence
-          --repository "$GITHUB_REPOSITORY"
-          --run-id 48565843920
-          --attempt 1
-          --collector-revision "$COLLECTOR_SHA"
-          --output log
-          --observe-logs
-      - name: Collect prior original producer receipt
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
-        run: >-
-          python -m cad_reference_run_evidence
-          --repository "$GITHUB_REPOSITORY"
-          --run-id 48567098093
-          --attempt 1
-          --collector-revision "$COLLECTOR_SHA"
-          --output log-receipt
-          --collect-receipt
-      - name: Collect actual prior planning record
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
-        run: >-
-          python -m cad_reference_run_evidence
-          --repository "$GITHUB_REPOSITORY"
-          --run-id 48569491099
-          --attempt 1
-          --collector-revision "$COLLECTOR_SHA"
-          --output log-plan
-          --collect-receipt
-          --collect-host-plan
-      - name: Verify collected evidence independently
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python -m unittest discover -s _local_root/checks -p test_run_evidence.py -v
-      - name: Verify append-only LOG archive on local bare Git repository
-        env:
-          PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
-        run: python -m unittest discover -s _local_root/checks -p test_log_archive.py -v
-      - name: Collect restricted public metadata for publication pilot
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
-        run: >-
-          python -m cad_reference_run_evidence.publish
-          --repository "$GITHUB_REPOSITORY"
-          --run-id 48569491099
-          --attempt 1
-          --collector-revision "$COLLECTOR_SHA"
-          --output log-public
-      - name: Verify restricted projection and remote lease
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
-        run: python -m unittest discover -s _local_root/checks -p test_log_publication.py -v
-      - name: Read actual completed scenario and artifacts
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
-        run: >-
-          python -m cad_reference_run_evidence.publish
-          --repository "$GITHUB_REPOSITORY"
-          --run-id 48595667938
-          --attempt 1
-          --collector-revision "$COLLECTOR_SHA"
-          --output scenario-log
-          --collect-job
-      - name: Collect deliberately failed parallel scenario
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
-        run: >-
-          python -m cad_reference_run_evidence.publish
-          --repository "$GITHUB_REPOSITORY"
-          --run-id 48596796629
-          --attempt 1
-          --collector-revision "$COLLECTOR_SHA"
-          --output scenario-log-failure
-          --collect-job
-      - name: Collect the measured single-runner baseline
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
-        run: >-
-          python -m cad_reference_run_evidence.publish
-          --repository "$GITHUB_REPOSITORY"
-          --run-id 48598925587
-          --attempt 1
-          --collector-revision "$COLLECTOR_SHA"
-          --output scenario-log-baseline
-          --collect-job
-      - name: Independently verify Job and observed task results
-        run: python -m unittest discover -s _local_root/checks -p test_scenario_evidence.py -v
-      - name: Verify Scenario and LOG workflow structure
-        run: python -m unittest discover -s _local_root/tests -p 'test_*workflow.py' -v
+        run: python _local_root/tools/check_run_evidence.py
       - name: Retain structured pilot evidence
         if: always()
         uses: actions/upload-artifact@v7
