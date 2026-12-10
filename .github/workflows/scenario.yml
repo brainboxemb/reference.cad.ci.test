@@ -1,7 +1,14 @@
 name: Scenario CI
-run-name: Scenario — ${{ inputs.scenario || 'success' }}
+run-name: Scenario — ${{ inputs.scenario || 'skipped' }}
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'roots/minimal/**'
+      - '_local_root/tools/scenario.py'
+      - '.github/workflows/scenario.yml'
+      - '.github/workflows/log.yml'
   workflow_dispatch:
     inputs:
       scenario:
@@ -27,11 +34,11 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       sha: ${{ steps.revision.outputs.sha }}
     env:
-      SCENARIO: ${{ inputs.scenario }}
+      SCENARIO: ${{ inputs.scenario || 'skipped' }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
@@ -40,7 +47,7 @@ jobs:
       - name: Select reference branch
         id: target
         env:
-          REQUESTED_BRANCH: ${{ inputs.reference_branch || '' }}
+          REQUESTED_BRANCH: ${{ inputs.reference_branch || (github.event_name == 'pull_request' && 'issue/17-job-plans') || '' }}
         run: python _local_root/tools/reference.py target --requested "$REQUESTED_BRANCH" --github-output "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with:
@@ -87,7 +94,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
@@ -132,11 +139,11 @@ jobs:
     if: always() && !cancelled() && needs.plan.result == 'success'
     runs-on: ubuntu-latest
     env:
-      SCENARIO: ${{ inputs.scenario }}
+      SCENARIO: ${{ inputs.scenario || 'skipped' }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:

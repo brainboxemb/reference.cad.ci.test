@@ -1,0 +1,47 @@
+"""Verify the completion workflow's restricted orchestration before activation."""
+from pathlib import Path
+import re
+import unittest
+
+import yaml
+
+
+class LogWorkflowTests(unittest.TestCase):
+    def setUp(self):
+        # BaseLoader retains the GitHub Actions 'on' key as a string.
+        self.workflow = yaml.load(Path(".github/workflows/log.yml").read_text(),
+                                  Loader=yaml.BaseLoader)
+
+    def test_completion_trigger_excludes_recursion(self):
+        self.assertEqual({"workflow_run": {"workflows": ["CI", "Scenario CI"], "types": ["completed"]}},
+                         self.workflow["on"])
+        self.assertNotEqual("CI", self.workflow["name"])
+
+    def test_read_only_permissions_and_no_publish_flag(self):
+        self.assertEqual({"actions": "read", "contents": "read"},
+                         self.workflow["permissions"])
+        jobs = self.workflow["jobs"]
+        self.assertEqual({"collect"}, set(jobs))
+        job = jobs["collect"]
+        self.assertNotIn("permissions", job)
+        self.assertNotIn("if", job)
+        self.assertNotIn("concurrency", self.workflow)
+        self.assertNotIn("concurrency", job)
+        commands = [s["run"] for s in job["steps"] if "run" in s]
+        self.assertEqual(1, len(commands))
+        self.assertIn("python -m cad_reference_run_evidence.publish", commands[0])
+        self.assertNotIn("--publish", commands[0])
+
+    def test_reviewed_reference_is_only_checkout(self):
+        job = self.workflow["jobs"]["collect"]
+        self.assertRegex(job["env"]["COLLECTOR_SHA"], r"^[0-9a-f]{40}$")
+        self.assertEqual("${{ github.event.workflow_run.id }}".replace("\\", ""),
+                         job["env"]["TARGET_RUN_ID"])
+        self.assertEqual("${{ github.event.workflow_run.run_attempt }}".replace("\\", ""),
+                         job["env"]["TARGET_ATTEMPT"])
+        checkouts = [s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@")]
+        self.assertEqual(1, len(checkouts))
+        self.assertEqual("brainboxemb/reference.cad.ci", checkouts[0]["with"]["repository"])
+        self.assertEqual("${{ env.COLLECTOR_SHA }}".replace("\\", ""), checkouts[0]["with"]["ref"])
+        self.assertEqual("false", checkouts[0]["with"]["persist-credentials"])
+        self.assertFalse(any("download-artifact" in s.get("uses", "") for s in job["steps"]))

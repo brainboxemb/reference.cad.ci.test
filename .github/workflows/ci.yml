@@ -498,6 +498,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install PyYAML==6.0.2
+      - name: Verify read-only LOG workflow boundary
+        run: python -m unittest discover -s _local_root/tests -p test_log_workflow.py -v
+      - name: Verify Scenario CI workflow boundary
+        run: python -m unittest discover -s _local_root/tests -p test_scenario_workflow.py -v
       - name: Exercise actual scenario Jobs
         env:
           PYTHONPATH: reference/modules/ci/src
