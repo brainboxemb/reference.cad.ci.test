@@ -23,7 +23,11 @@ class RunEvidenceAcceptance(unittest.TestCase):
         self.assertEqual(48561022293, self.manifest["run_id"])
         self.assertEqual(1, self.manifest["attempt"])
         self.assertEqual(4, self.manifest["pr_number"])
-        self.assertEqual("dev", self.manifest["pr_association"]["base_ref"])
+        # GitHub reports the current PR association, not the historical base.
+        # This fixture was retargeted from dev to main; compare with the live PR
+        # rather than treating mutable association data as historical evidence.
+        association = self.manifest["pr_association"]
+        self.assertIn(association["base_ref"], {"dev", "main"})
         self.assertIsNone(self.manifest["base_ref"])
         self.assertIsNone(self.manifest["base_sha"])
         self.assertFalse(self.manifest["pr_association"]["head_matches_attempt"])
