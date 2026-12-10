@@ -17,7 +17,7 @@ jobs:
       actions: read
       contents: write
     env:
-      COLLECTOR_SHA: 16a7247d6743886f56bf617beca4a0b4827590e1
+      COLLECTOR_SHA: 58a4bf18ffe11b8057d0530d801fb88d4ce9f421
       TARGET_RUN_ID: ${{ github.event.workflow_run.id }}
       TARGET_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
     steps:
@@ -44,6 +44,8 @@ jobs:
           --collector-revision "$COLLECTOR_SHA"
           --output log
           --collect-job --publish
+          --archive-scope .github/workflows/ci.yml=_local_root
+          --archive-scope .github/workflows/scenario.yml=fixtures/minimal
       - name: Retain structured diagnostic evidence
         if: always()
         uses: actions/upload-artifact@v7
