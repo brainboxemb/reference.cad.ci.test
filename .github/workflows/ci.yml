@@ -17,7 +17,7 @@ jobs:
     env:
       CANDIDATE_SHA: 75b5e7ed04e2d9874f6be4bd336791ce31b20788
       CANDIDATE_VERSION: "0.0.0"
-      SNAPSHOT: ${{ runner.temp }}/reference-candidate.zip
+      SNAPSHOT: reference-candidate.zip
     steps:
       - name: Check out acceptance fixture
         uses: actions/checkout@v7
@@ -70,5 +70,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: reference-candidate
-          path: ${{ runner.temp }}/reference-candidate.zip
+          path: reference-candidate.zip
           if-no-files-found: error
