@@ -1,0 +1,17 @@
+schema: 1
+id: simple-box
+builder: forge
+source: cbpf/model.py
+process: true
+
+artifacts:
+  - stl
+
+snapshots:
+  - name: top.png
+    camera:
+      target: [0, 0, 5]
+      yaw: 0
+      pitch: -1.55
+      distance: 90
+      fov: 0

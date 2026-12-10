@@ -1,6 +1,8 @@
 /reference/
 /root-planner/
+/snapshot-tool/
 /reference-candidate.zip
+/ci-candidate.zip
 /build/
 __pycache__/
 *.pyc

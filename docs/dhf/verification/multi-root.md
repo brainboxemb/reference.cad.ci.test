@@ -4,14 +4,12 @@ Related: [reference issue #7](https://github.com/brainboxemb/reference.cad.ci/is
 
 | Root | Profile | Fixture |
 |---|---|---|
-| lib/ | Library | Small Python API and unit test |
-| cad/ | Catalog | Parametric model input and independent expected geometry values |
+| lib/ | Library | Small Python API and unit tests |
+| cad/ | Catalog | Existing CBPF Simple Box source and independent expected geometry |
 | tool/ | Tool | Small command-line program and unit test |
 
-Root ci.yml owns repository policy and project locations. Common modules and workflows remain at the repository root. Each project owns its own ci.yml, build.yml and product files. Project-local ci.yml files declare local paths only; repository branch and publication policy must not be duplicated. Local build.yml selects tasks without enumerating model files. The reference must discover and execute them using the appropriate existing product tooling.
+Root ci.yml owns repository policy and project locations. Common modules and workflows remain at repository root; local ci.yml/build.yml own product paths and selection. Local build.yml selects tasks without enumerating model files.
 
-Required output isolation: build/<scope>/<project>/ and the matching site scope/project routes. No root may overwrite another root's evidence. Root change selection, shared changes, branch validation, multiple simultaneous failures, and single-root compatibility must be verified. No live CAD geometry is claimed by this minimal data fixture; engine-backed acceptance comes later.
+Independent read-only qualification assembles an unpublished snapshot of the exact CI planner revision 21bfc56737a06ee520f00b23c8ceeb9f4e09adf4 using the release bootstrap at 75b5e7ed04e2d9874f6be4bd336791ce31b20788. It installs the CI module in the local checkout, verifies exact bytes, checks real root selection and emits the host-check matrix. The downstream project jobs install the same archive, run the common host-test entrypoint and retain isolated evidence under build/test/<project>/. No hard-coded project job inventory; fail-fast is disabled. Roots without host tests are explicitly reported by the planner. The separate snapshot-policy acceptance job remains unchanged.
 
-Current status: initial fixture; shared multi-root planner and execution are not yet qualified. The existing snapshot acceptance workflow is unchanged.
-
-Independent read-only qualification is configured against exact unpublished planner revision `54d7380f7fc0194e4cce7f665e80fba11d3e81cc`. This job uses the candidate planner checkout to test real local fixture roots; it is not the final snapshot-distribution gate. Library and tool fixtures also have smoke tests. The CAD fixture has expected values only, pending engine-backed execution.
+The CAD source and model-local configuration are copied from [catalog revision c84f7152d39608023019e0d05da7123adce89500](https://github.com/brainboxemb/2026-011-04.cad.cbpf.catalog/tree/c84f7152d39608023019e0d05da7123adce89500/models/simple_box). Only metadata and source presence are checked here; engine execution, tool builds, durable build output and multi-root Hugo/publication remain unqualified. Version 0.0.0 is a non-publication candidate identity, not a release.

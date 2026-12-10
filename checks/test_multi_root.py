@@ -1,5 +1,8 @@
 """Independent acceptance of the shared root planner on actual fixture roots."""
 from pathlib import Path
+import hashlib
+import json
+from zipfile import ZipFile
 import unittest
 
 from cad_reference_ci.roots import load_roots
@@ -16,7 +19,7 @@ class MultiRootAcceptance(unittest.TestCase):
 
     def test_actual_fixture_changes(self):
         for name, path in (("lib", "lib/src/fixture_library.py"),
-                           ("cad", "cad/models/box/model.json"),
+                           ("cad", "cad/models/box/cbpf/model.py"),
                            ("tool", "tool/src/fixture_tool.py")):
             with self.subTest(project=name):
                 self.assertEqual([name], [p.id for p in self.roots.affected([path])])
@@ -31,3 +34,26 @@ class MultiRootAcceptance(unittest.TestCase):
             for name in ("cad", "lib", "tool"):
                 self.assertEqual(f"build/{scope}/{name}",
                                  str(self.roots.output_path(scope, name)))
+
+    def test_planner_is_the_installed_snapshot(self):
+        import cad_reference_ci.roots as planner
+        self.assertTrue(Path(planner.__file__).resolve().is_relative_to(
+            Path("modules/ci/src").resolve()))
+        selection = json.loads(Path(".reference/ci-selection.json").read_text())
+        record = json.loads(Path(".reference/installed.json").read_text())
+        self.assertEqual(selection, sorted(row["path"] for row in record["files"]))
+        with ZipFile("ci-candidate.zip") as archive:
+            for row in record["files"]:
+                data = Path(row["path"]).read_bytes()
+                self.assertEqual(archive.read(row["path"]), data)
+                self.assertEqual(row["sha256"], hashlib.sha256(data).hexdigest())
+
+    def test_actual_catalog_model_fixture_metadata(self):
+        import yaml
+        root = Path("cad/models/box")
+        config = yaml.safe_load((root / "ci.yml").read_text())
+        self.assertEqual("forge", config["builder"])
+        self.assertTrue((root / config["source"]).is_file())
+        expected = yaml.safe_load((root / "verify/model.expected.yml").read_text())
+        self.assertEqual([20, 15, 10], expected["bodies"][0]["maximum"])
+        self.assertEqual(40 * 30 * 10, expected["bodies"][0]["volume_mm3"])

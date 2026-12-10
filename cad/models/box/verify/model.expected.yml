@@ -1,0 +1,10 @@
+# Independent model expectations. See docs/verification.md for fields and units.
+tolerance_mm: 0.0001
+
+tolerance_mm3: 0.01
+
+bodies:
+  - closed: true
+    minimum: [-20, -15, 0]
+    maximum: [20, 15, 10]
+    volume_mm3: 12000

@@ -73,8 +73,15 @@ jobs:
           path: reference-candidate.zip
           if-no-files-found: error
   multi-root:
-    name: Independent multi-root planning acceptance
+    name: Independent copied multi-root planner
     runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+    env:
+      PLANNER_SHA: 21bfc56737a06ee520f00b23c8ceeb9f4e09adf4
+      PLANNER_VERSION: "0.0.0"
+      PLANNER_ARCHIVE: ci-candidate.zip
     steps:
       - name: Check out acceptance fixture
         uses: actions/checkout@v7
@@ -84,8 +91,15 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: brainboxemb/reference.cad.ci
-          ref: 54d7380f7fc0194e4cce7f665e80fba11d3e81cc
+          ref: ${{ env.PLANNER_SHA }}
           path: root-planner
+          persist-credentials: false
+      - name: Check out exact snapshot bootstrap
+        uses: actions/checkout@v7
+        with:
+          repository: brainboxemb/reference.cad.ci
+          ref: 75b5e7ed04e2d9874f6be4bd336791ce31b20788
+          path: snapshot-tool
           persist-credentials: false
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -93,15 +107,97 @@ jobs:
           python-version: "3.12"
       - name: Install runtime dependencies
         run: python -m pip install PyYAML==6.0.2
-      - name: Verify multi-root fixture
+      - name: Assemble unpublished CI snapshot
         env:
-          PYTHONPATH: root-planner/modules/ci/src
+          PYTHONPATH: snapshot-tool/modules/release/src
+        run: >-
+          python -m cad_reference_release assemble
+          --repository root-planner
+          --source-sha "$PLANNER_SHA"
+          --version "$PLANNER_VERSION"
+          --selection .reference/ci-selection.json
+          --output "$PLANNER_ARCHIVE"
+      - name: Install exact local CI files
+        env:
+          PYTHONPATH: snapshot-tool/modules/release/src
+        run: >-
+          python -m cad_reference_release install
+          --archive "$PLANNER_ARCHIVE"
+          --source-sha "$PLANNER_SHA"
+          --version "$PLANNER_VERSION"
+          --root .
+          --selection .reference/ci-selection.json
+      - name: Verify copied planner against actual roots
+        env:
+          PYTHONPATH: modules/ci/src
         run: python -m unittest discover -s checks -p test_multi_root.py -v
-      - name: Verify library fixture
+      - name: Plan independent host checks
+        id: plan
         env:
-          PYTHONPATH: lib/src
-        run: python -m unittest discover -s lib/tests -v
-      - name: Verify tool fixture
+          PYTHONPATH: modules/ci/src
+        run: python -m cad_reference_ci.project_checks plan --github-output "$GITHUB_OUTPUT"
+      - name: Retain the exact CI candidate
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-planner-candidate
+          path: ci-candidate.zip
+          if-no-files-found: error
+
+  project-host:
+    name: Project host tests (${{ matrix.project }})
+    needs: multi-root
+    if: needs.multi-root.outputs.count != '0'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.multi-root.outputs.matrix) }}
+    env:
+      PLANNER_SHA: 21bfc56737a06ee520f00b23c8ceeb9f4e09adf4
+      PLANNER_VERSION: "0.0.0"
+      PROJECT_ID: ${{ matrix.project }}
+    steps:
+      - name: Check out acceptance fixture
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check out exact snapshot bootstrap
+        uses: actions/checkout@v7
+        with:
+          repository: brainboxemb/reference.cad.ci
+          ref: 75b5e7ed04e2d9874f6be4bd336791ce31b20788
+          path: snapshot-tool
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install runtime dependencies
+        run: python -m pip install PyYAML==6.0.2
+      - name: Download exact planned snapshot
+        uses: actions/download-artifact@v7
+        with:
+          name: ci-planner-candidate
+          path: .
+      - name: Install local CI files
         env:
-          PYTHONPATH: tool/src
-        run: python -m unittest discover -s tool/tests -v
+          PYTHONPATH: snapshot-tool/modules/release/src
+        run: >-
+          python -m cad_reference_release install
+          --archive ci-candidate.zip
+          --source-sha "$PLANNER_SHA"
+          --version "$PLANNER_VERSION"
+          --root .
+          --selection .reference/ci-selection.json
+      - name: Run project-local host checks
+        env:
+          PYTHONPATH: modules/ci/src
+        run: python -m cad_reference_ci.project_checks run --scope test --project "$PROJECT_ID"
+      - name: Verify isolated evidence
+        run: python -m unittest discover -s checks -p test_project_evidence.py -v
+      - name: Retain project evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: host-tests-${{ matrix.project }}
+          path: build/test/${{ matrix.project }}/host-tests.json
+          if-no-files-found: warn
