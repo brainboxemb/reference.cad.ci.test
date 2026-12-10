@@ -52,6 +52,10 @@
     "1491288517/48626907256/1": {
       "manifest_sha256": "9bdc2a9ca736b17f2789db808976e489e6d78e6a4eb8b3ab7d96904e26727c60",
       "path": "_local_root/runs/20261210T192018Z_0061s_main_ci_48626907256_a1"
+    },
+    "1491288517/48627475062/1": {
+      "manifest_sha256": "3bf98bdabff2f22efbb88c40f515974eeee66253c7b3d411f49997c30adde52f",
+      "path": "_local_root/runs/20261210T192307Z_0085s_pr_21_ci_48627475062_a1"
     }
   },
   "schema": 1
