@@ -245,6 +245,18 @@ jobs:
           --collector-revision "$COLLECTOR_SHA"
           --output log
           --observe-logs
+      - name: Collect exact failed attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
+        run: >-
+          python -m cad_reference_run_evidence
+          --repository "$GITHUB_REPOSITORY"
+          --run-id 48565843920
+          --attempt 1
+          --collector-revision "$COLLECTOR_SHA"
+          --output log
+          --observe-logs
       - name: Verify collected evidence independently
         run: python -m unittest discover -s checks -p test_run_evidence.py -v
       - name: Retain structured pilot evidence

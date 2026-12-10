@@ -8,9 +8,10 @@ import unittest
 
 class RunEvidenceAcceptance(unittest.TestCase):
     def setUp(self):
-        names = list(Path("log").iterdir())
-        self.assertEqual(1, len(names))
-        self.root = names[0]
+        self.names = {p.name: p for p in Path("log").iterdir()}
+        self.assertEqual({"20261210T135151Z_0032s_pr_4_ci_48561022293_a1",
+                          "20261210T141648Z_0029s_pr_4_ci_48565843920_a1"}, set(self.names))
+        self.root = self.names["20261210T135151Z_0032s_pr_4_ci_48561022293_a1"]
         self.manifest = json.loads((self.root / "manifest.json").read_text())
         self.timing = json.loads((self.root / "timing.json").read_text())
         self.results = json.loads((self.root / "results.json").read_text())
@@ -52,3 +53,20 @@ class RunEvidenceAcceptance(unittest.TestCase):
         self.assertTrue(raw["observed"], raw.get("reason"))
         self.assertGreater(raw["size"], 0)
         self.assertEqual(64, len(raw["sha256"]))
+
+    def test_failed_run_has_own_record_and_preserves_success(self):
+        failed = self.names["20261210T141648Z_0029s_pr_4_ci_48565843920_a1"]
+        manifest = json.loads((failed / "manifest.json").read_text())
+        timing = json.loads((failed / "timing.json").read_text())
+        results = json.loads((failed / "results.json").read_text())
+        self.assertEqual("failure", manifest["conclusion"])
+        self.assertEqual(48565843920, manifest["run_id"])
+        self.assertEqual(1, manifest["attempt"])
+        self.assertEqual(29, timing["wall_seconds"])
+        self.assertEqual(53, timing["job_sum_seconds"])
+        self.assertEqual(5, timing["jobs_total_observed"])
+        self.assertEqual(1, sum(row["conclusion"] == "failure" for row in results["jobs"]))
+        self.assertEqual(4, sum(row["conclusion"] == "success" for row in results["jobs"]))
+        self.assertEqual("success", self.manifest["conclusion"])
+        self.assertTrue(results["raw_logs"]["observed"])
+        self.assertFalse(results["raw_logs"]["retained"])
