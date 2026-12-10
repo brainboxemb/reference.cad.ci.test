@@ -227,7 +227,7 @@ jobs:
       contents: read
       actions: read
     env:
-      COLLECTOR_SHA: f7d2cac24751b3830aa86d1db4f504cefc189058
+      COLLECTOR_SHA: a636764401e416d89e2df17283583a121d063d2a
       FIXTURE_RUN_ID: "48561022293"
       FIXTURE_ATTEMPT: "1"
     steps:
@@ -290,6 +290,19 @@ jobs:
           --collector-revision "$COLLECTOR_SHA"
           --output log-receipt
           --collect-receipt
+      - name: Collect actual prior planning record
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
+        run: >-
+          python -m cad_reference_run_evidence
+          --repository "$GITHUB_REPOSITORY"
+          --run-id 48569491099
+          --attempt 1
+          --collector-revision "$COLLECTOR_SHA"
+          --output log-plan
+          --collect-receipt
+          --collect-host-plan
       - name: Verify collected evidence independently
         run: python -m unittest discover -s checks -p test_run_evidence.py -v
       - name: Retain structured pilot evidence
@@ -300,6 +313,7 @@ jobs:
           path: |
             log/
             log-receipt/
+            log-plan/
           if-no-files-found: warn
       - name: Retain current producer receipt
         if: always()

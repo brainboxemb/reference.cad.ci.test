@@ -118,3 +118,36 @@ class RunEvidenceAcceptance(unittest.TestCase):
         self.assertIsNone(manifest["tested_tree"])
         self.assertEqual("partial", manifest["completeness"])
         self.assertIn("effective-configuration", manifest["missing"])
+
+    def test_actual_prior_plan_combined_with_original_event(self):
+        names = list(Path("log-plan").iterdir())
+        self.assertEqual(1, len(names))
+        root = names[0]
+        manifest = json.loads((root / "manifest.json").read_text())
+        self.assertEqual(48569491099, manifest["run_id"])
+        self.assertEqual("producer-reported", manifest["host_plan"]["availability"])
+        self.assertEqual("producer-reported", manifest["producer_receipt"]["availability"])
+        self.assertEqual("partial", manifest["completeness"])
+        plan = json.loads((root / "plan.json").read_text())
+        self.assertEqual(16415164043, plan["artifact"]["id"])
+        self.assertEqual("sha256:4afb4696403c0fcccf7a5c1d0ffa266e4322b05747ae8ec15e6f449ed5f86648",
+                         plan["artifact"]["digest"])
+        self.assertEqual("e7caf8975f06c1b1ce8986af3406e0168eb055d9", plan["source_sha"])
+        expected = {"include": [{"project": "lib"}, {"project": "tool"}],
+                    "without_host_tests": ["cad"]}
+        self.assertEqual(expected, plan["plan"])
+        decisions = json.loads((root / "decisions.json").read_text())["decisions"]
+        self.assertEqual(6, len(decisions))
+        self.assertIn({"subject": "project:cad:host-tests", "selected": False,
+                       "reason": "HOST_TESTS_NOT_CONFIGURED"}, decisions)
+        configuration = json.loads((root / "configuration.json").read_text())
+        self.assertEqual("ci.yml", configuration["requested"][0]["path"])
+        self.assertEqual("build", configuration["effective"]["host-checks"]["build_root"])
+        self.assertEqual(["cad", "lib", "tool"],
+            [p["id"] for p in configuration["effective"]["host-checks"]["projects"]])
+        timing = json.loads((root / "timing.json").read_text())
+        self.assertGreaterEqual(timing["host_planning"]["elapsed_seconds"], 0)
+        self.assertEqual("producer-monotonic", timing["host_planning"]["basis"])
+        self.assertIn("full-repository-plan", manifest["missing"])
+        self.assertIn("producer-results", manifest["missing"])
+        self.assertNotIn("plan", manifest["missing"])
