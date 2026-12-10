@@ -8,7 +8,7 @@ import unittest
 
 from cad_reference_run_evidence.archive import LocalArchive
 from cad_reference_run_evidence.github import GitHub
-from cad_reference_run_evidence.health import health_report
+from cad_reference_run_evidence.health import health_report, window_health_report
 from cad_reference_run_evidence.recovery import recover_local
 
 
@@ -59,6 +59,45 @@ class LogHealthAcceptance(unittest.TestCase):
                               for row in report["recovery_plan"]})
             self.assertEqual(SEED, archive.head())
             print("LOG health:", json.dumps(report, sort_keys=True))
+
+            # The closed historical creation window is independent of the
+            # explicit-ID test above and discovers both attempts of a rerun.
+            window = window_health_report(archive, client, REPO, 1491288517,
+                                          "2026-12-10T17:40:00Z", "2026-12-10T18:00:00Z")
+            expected_window = {
+                (48610640328, 1): ("present", "fixtures/minimal", "success"),
+                (48610584644, 1): ("present", "_local_root", "success"),
+                (48610329449, 1): ("missing", "_local_root", "success"),
+                (48609979008, 1): ("missing", "fixtures/minimal", "success"),
+                (48609969023, 1): ("missing", "fixtures/minimal", "success"),
+                (48609774736, 1): ("missing", "_local_root", "success"),
+                (48608743703, 1): ("missing", "fixtures/minimal", "success"),
+                (48608662348, 1): ("missing", "fixtures/minimal", "cancelled"),
+                (48608471625, 1): ("missing", "fixtures/minimal", "failure"),
+                (48608471625, 2): ("missing", "fixtures/minimal", "failure"),
+                (48608228419, 1): ("missing", "fixtures/minimal", "success"),
+            }
+            self.assertEqual("run-creation-window", window["coverage"])
+            self.assertEqual({"start": "2026-12-10T17:40:00Z",
+                              "end": "2026-12-10T18:00:00Z", "inclusive": True,
+                              "listed_runs": 21, "eligible_runs": 10, "excluded_runs": 11},
+                             window["window"])
+            self.assertEqual(expected_window,
+                             {(row["run_id"], row["attempt"]):
+                              (row["status"], row.get("scope"), row.get("conclusion"))
+                              for row in window["attempts"]})
+            self.assertTrue(window["archive_integrity"])
+            self.assertFalse(window["recovery_blocked"])
+            self.assertEqual(9, len(window["recovery_plan"]))
+            self.assertEqual(SEED, archive.head())
+            empty = window_health_report(archive, client, REPO, 1491288517,
+                                         "2025-01-01T00:00:00Z", "2025-01-01T00:00:01Z")
+            self.assertTrue(empty["archive_integrity"])
+            self.assertEqual(0, empty["window"]["listed_runs"])
+            self.assertEqual([], empty["attempts"])
+            self.assertEqual([], empty["recovery_plan"])
+            self.assertEqual(SEED, archive.head())
+            print("LOG window discovery:", json.dumps(window, sort_keys=True))
 
             # Reuse the same isolated archive; the health report is not a
             # write authorization. Recovery rechecks source and archive state.
