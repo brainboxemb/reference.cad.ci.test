@@ -25,19 +25,39 @@ class ScenarioTests(unittest.TestCase):
             with self.subTest(scenario=name), tempfile.TemporaryDirectory() as tmp:
                 out = Path(tmp)
                 data = scenario.load(ROOT, name)
-                job = resolve(CONSUMER, "minimal", name, data["job"]["tasks"])
+                job = resolve(CONSUMER, "minimal", name, data["job"]["tasks"],
+                              scheduler=data["job"]["scheduler"])
                 import json
                 plan = out / "job.json"
                 plan.write_text(json.dumps(job))
-                result = execute_job(CONSUMER, job, out / "results")
+                with scenario.root_behaviour(data):
+                    result = execute_job(CONSUMER, job, out / "results")
                 self.assertEqual(data["expected"]["conclusion"], result["conclusion"])
                 scenario.verify(ROOT, name, plan, out / "results")
+
+    def test_identical_job_can_succeed_or_fail_only_by_mocked_root_input(self):
+        success = scenario.load(ROOT, "success")
+        failure = scenario.load(ROOT, "failure")
+        self.assertEqual(success["job"], failure["job"])
+        job = resolve(CONSUMER, "minimal", "same_job", success["job"]["tasks"])
+        original = os.environ.get("MINIMAL_ROOT_BEHAVIOUR")
+        with tempfile.TemporaryDirectory() as tmp:
+            for data, expected in ((success, "success"), (failure, "failure"), (success, "success")):
+                with self.subTest(expected=expected), tempfile.TemporaryDirectory(dir=tmp) as out:
+                    with scenario.root_behaviour(data):
+                        result = execute_job(CONSUMER, job, Path(out) / "results")
+                    self.assertEqual(original, os.environ.get("MINIMAL_ROOT_BEHAVIOUR"))
+                    self.assertEqual(expected, result["conclusion"])
+                    receipt = json.loads((Path(out) / "results/check/task-result.json").read_text())
+                    self.assertEqual(job["plan_sha256"], receipt["plan_sha256"])
+                    self.assertEqual(0 if expected == "success" else 1, receipt["exit_code"])
 
     def test_cancel_plan_without_waiting(self):
         data = scenario.load(ROOT, "cancel")
         job = resolve(CONSUMER, "minimal", "cancel", data["job"]["tasks"])
-        self.assertEqual("test_wait.py", job["tasks"][0]["test"])
+        self.assertEqual("test_consumer.py", job["tasks"][0]["test"])
         self.assertEqual("cancelled", data["expected"]["conclusion"])
+        self.assertEqual(90, data["root"]["behaviour"]["test"]["delay_seconds"])
 
     def test_installed_reference_in_each_consumer_root(self):
         self.assertTrue(Path(jobs.__file__).resolve().is_relative_to(

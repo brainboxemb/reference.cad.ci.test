@@ -1,5 +1,4 @@
 schema: 1
 tasks:
-  success: {test: test_success.py}
-  failure: {test: test_failure.py}
-  wait: {test: test_wait.py}
+  test: {test: test_consumer.py}
+  secondary: {test: test_secondary.py}
