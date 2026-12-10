@@ -8,6 +8,10 @@
     "1491288517/48614529778/1": {
       "manifest_sha256": "9c448690d673411fe55fe652045e87b412c147f220cbe1fdf5d8be8da8955bbf",
       "path": "fixtures/minimal/runs/20261210T181758Z_0016s_other_scenario_48614529778_a1"
+    },
+    "1491288517/48629440292/1": {
+      "manifest_sha256": "75b4be783548eb9049e62148afe79459f842e7aa2529dcf4be3f5be36a29ceb9",
+      "path": "fixtures/minimal/runs/20261210T193300Z_0013s_other_scenario_48629440292_a1"
     }
   },
   "schema": 1
