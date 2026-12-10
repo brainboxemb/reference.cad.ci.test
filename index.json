@@ -28,6 +28,10 @@
     "1491288517/48614529778/1": {
       "manifest_sha256": "9c448690d673411fe55fe652045e87b412c147f220cbe1fdf5d8be8da8955bbf",
       "path": "fixtures/minimal/runs/20261210T181758Z_0016s_other_scenario_48614529778_a1"
+    },
+    "1491288517/48615656462/1": {
+      "manifest_sha256": "de1a0989d47f10e67c2a3dd2f457779d3db14061906ce84567623d4f3852402c",
+      "path": "_local_root/runs/20261210T182338Z_0068s_pr_15_ci_48615656462_a1"
     }
   },
   "schema": 1
