@@ -542,11 +542,25 @@ jobs:
           --collector-revision "$COLLECTOR_SHA"
           --output scenario-log
           --collect-job
+      - name: Collect deliberately failed parallel scenario
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: reference/modules/run-evidence/src
+        run: >-
+          python -m cad_reference_run_evidence.publish
+          --repository "$GITHUB_REPOSITORY"
+          --run-id 48596796629
+          --attempt 1
+          --collector-revision "$COLLECTOR_SHA"
+          --output scenario-log-failure
+          --collect-job
       - name: Independently verify Job and observed task results
         run: python -m unittest discover -s _local_root/checks -p test_scenario_evidence.py -v
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: scenario-log-${{ github.run_id }}-a${{ github.run_attempt }}
-          path: scenario-log/
+          path: |
+            scenario-log/
+            scenario-log-failure/
           if-no-files-found: warn

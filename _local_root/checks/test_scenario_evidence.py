@@ -71,3 +71,45 @@ class ScenarioEvidence(unittest.TestCase):
         self.assertTrue(all(r["elapsed_seconds"] >= 0 for r in spans))
         self.assertIn("independent-job-result-verification", self.manifest["missing"])
         self.assertNotIn("producer-results", self.manifest["missing"])
+
+
+class FailedParallelEvidence(unittest.TestCase):
+    def test_failure_retains_all_parallel_task_results(self):
+        folders = list(Path("scenario-log-failure").iterdir())
+        self.assertEqual(1, len(folders))
+        root = folders[0]
+        read = lambda name: json.loads((root / name).read_text())
+        m = read("manifest.json")
+        self.assertEqual((48596796629, 1), (m["run_id"], m["attempt"]))
+        self.assertEqual("6e5a3e0994d88cc470088804eab40bee4bdcc81e", m["head_sha"])
+        self.assertEqual("failure", m["conclusion"])
+        self.assertEqual(16429697473, m["job_plan"]["artifact_id"])
+        plan = read("plan.json")
+        self.assertEqual("parallel", plan["job"]["id"])
+        self.assertEqual("dc7865125476df0e7bbd76080af67b671e8183d3", plan["reference"]["reference_sha"])
+        results = read("results.json")
+        self.assertEqual("failure", results["github_conclusion"])
+        self.assertEqual(5, len(results["jobs"]))
+        tasks = {r["task_id"]: r for r in results["producer_results"]["tasks"]}
+        self.assertEqual({"pass_a", "fail_b", "pass_c"}, set(tasks))
+        for ident, expected, github_id, artifact_id in (
+            ("pass_a", "success", 149331720655, 16428462592),
+            ("fail_b", "failure", 149331720680, 16429632649),
+            ("pass_c", "success", 149331720777, 16429707487),
+        ):
+            row = tasks[ident]
+            self.assertEqual(expected, row["receipt"]["status"])
+            self.assertEqual(expected, row["github"]["execution"])
+            self.assertEqual(expected, row["github"]["conclusion"])
+            self.assertEqual(github_id, row["github"]["job_id"])
+            self.assertEqual(artifact_id, row["artifact"]["id"])
+        timing = read("timing.json")
+        self.assertEqual(3, len(timing["task_spans"]))
+        observed = {row["id"]: row for row in timing["jobs"]}
+        # Both other tasks were running when the deliberately failing task ran.
+        fail = observed[149331720680]
+        for ident in (149331720655, 149331720777):
+            row = observed[ident]
+            self.assertLess(row["started_at"], fail["completed_at"])
+            self.assertGreater(row["completed_at"], fail["started_at"])
+        self.assertEqual("success", observed[149332025672]["conclusion"])

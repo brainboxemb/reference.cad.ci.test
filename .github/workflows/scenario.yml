@@ -1,5 +1,5 @@
 name: Scenario CI
-run-name: Scenario — ${{ inputs.scenario || 'parallel' }}
+run-name: Scenario — ${{ inputs.scenario || 'skipped' }}
 
 on:
   pull_request:
@@ -34,7 +34,7 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       sha: ${{ steps.revision.outputs.sha }}
     env:
-      SCENARIO: ${{ inputs.scenario || 'parallel' }}
+      SCENARIO: ${{ inputs.scenario || 'skipped' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -139,7 +139,7 @@ jobs:
     if: always() && !cancelled() && needs.plan.result == 'success'
     runs-on: ubuntu-latest
     env:
-      SCENARIO: ${{ inputs.scenario || 'parallel' }}
+      SCENARIO: ${{ inputs.scenario || 'skipped' }}
     steps:
       - uses: actions/checkout@v7
         with:
