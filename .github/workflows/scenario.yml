@@ -1,7 +1,9 @@
 name: Scenario CI
-run-name: Scenario — ${{ inputs.scenario || 'baseline' }}
+run-name: Scenario — ${{ inputs.scenario || 'success' }}
 
 on:
+  push:
+    branches: [issue/22-diagnostic-reference-probe]
   workflow_dispatch:
     inputs:
       scenario:
@@ -25,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     env:
-      SCENARIO: ${{ inputs.scenario || 'baseline' }}
+      SCENARIO: ${{ inputs.scenario || 'success' }}
       REQUESTED_BRANCH: ${{ inputs.reference_branch || '' }}
       PYTHONPATH: reference/modules/ci/src:_local_root/tools
     steps:
