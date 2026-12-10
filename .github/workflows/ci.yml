@@ -40,7 +40,7 @@ jobs:
       - name: Select requested branch
         id: target
         env:
-          REQUESTED_BRANCH: ${{ inputs.reference_branch || (github.event_name == 'pull_request' && 'issue/13-acceptance-operating-rules') || '' }}
+          REQUESTED_BRANCH: ${{ inputs.reference_branch || '' }}
         run: python _local_root/tools/reference.py target --requested "$REQUESTED_BRANCH" --github-output "$GITHUB_OUTPUT"
       - name: Resolve branch checkout
         uses: actions/checkout@v7

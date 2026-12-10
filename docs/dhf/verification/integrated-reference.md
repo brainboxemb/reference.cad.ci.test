@@ -6,3 +6,5 @@ Additional boundary gate: `_local_root/` and active reference workflows are excl
 Current runs use the selected reference branch, default DEV. The previous exact pin is historical; the `reference-target` artifact identifies the actual candidate in each run. The independent installed-copy and boundary checks remain mandatory.
 
 MAIN is the new default reference target. The temporary initial qualification override selects reference PR #14; remove it and qualify default MAIN before integrating this test candidate.
+
+Reference MAIN is initialized; the one-time candidate branch override has been removed. The next PR Checks resolve default MAIN and record its exact source revision.

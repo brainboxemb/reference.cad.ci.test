@@ -30,3 +30,5 @@ Requalify the exact test candidate after PR retargeting. Reference branch resolu
 ## Engineering terminology
 
 PR Checks and CI Build identify execution types. Unit Tests, Integration Tests and Verification identify the tests being performed. Use Test Plan, Test Results and Test Report for records. Preserve historical run and artifact identities; CI remains the stable workflow identifier.
+
+Reference MAIN integration completed: reference PR #14 merged to 5ed98abb6ad9e60608e4530b4168f2c8f0174c53 after successful PR Checks 48585300615 and Integration Tests 48585374620. The temporary initial branch override is removed. Default MAIN acceptance is required before this test PR merges.
