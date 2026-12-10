@@ -3,7 +3,7 @@ run-name: Scenario — ${{ inputs.scenario || 'success' }}
 
 on:
   push:
-    branches: [issue/9-single-scenario-probe]
+    branches: [issue/9-single-scenario-probe, issue/9-concurrent-scenario-probe]
   workflow_dispatch:
     inputs:
       scenario:
@@ -20,10 +20,6 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: isolated-scenario-cancellation-probe
-  cancel-in-progress: true
 
 jobs:
   scenarios:
