@@ -1,5 +1,5 @@
 name: Scenario CI
-run-name: Scenario — ${{ inputs.scenario || 'cancel' }}
+run-name: Scenario — ${{ inputs.scenario || 'success' }}
 
 on:
   push:
@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     env:
-      SCENARIO: ${{ inputs.scenario || 'cancel' }}
+      SCENARIO: ${{ inputs.scenario || 'success' }}
       REQUESTED_BRANCH: ${{ inputs.reference_branch || '' }}
       PYTHONPATH: reference/modules/ci/src:_local_root/tools
     steps:
