@@ -38,7 +38,7 @@ class HostPlanAcceptance(unittest.TestCase):
         self.assertGreaterEqual(record["elapsed_seconds"], 0)
 
     def test_focused_and_shared_reasons(self):
-        result, record = resolve_plan(Path("."), ["roots/lib/src/fixture_library.py"])
+        result, record = resolve_plan(Path("."), ["fixtures/lib/root/src/fixture_library.py"])
         self.assertEqual({"include": [{"project": "lib"}], "without_host_tests": []}, result)
         self.assertEqual(["ROOT_UNCHANGED", "ROOT_CHANGED", "HOST_TESTS_SELECTED", "ROOT_UNCHANGED", "ROOT_UNCHANGED"],
                          [d["reason"] for d in record["decisions"]])

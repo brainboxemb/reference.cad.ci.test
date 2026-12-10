@@ -14,7 +14,7 @@ import yaml
 def load(root, scenario):
     if scenario not in {"success", "failure", "skipped", "parallel", "cancel"}:
         raise ValueError("unknown scenario")
-    path = root / "roots/minimal/scenarios" / (scenario + ".yml")
+    path = root / "fixtures/minimal/test/scenarios" / (scenario + ".yml")
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     if set(data) != {"schema", "id", "job", "expected"} or data["schema"] != 1 or data["id"] != scenario:
         raise ValueError("invalid scenario identity")

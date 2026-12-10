@@ -4,9 +4,9 @@ Related: [reference issue #7](https://github.com/brainboxemb/reference.cad.ci/is
 
 | Root | Profile | Fixture |
 |---|---|---|
-| roots/lib/ | Library | Small Python API and unit tests |
-| roots/cad/ | Catalog | Existing CBPF Simple Box source and independent expected geometry |
-| roots/tool/ | Tool | Small command-line program and unit test |
+| fixtures/lib/root/ | Library | Small Python API and unit tests |
+| fixtures/cad/root/ | Catalog | Existing CBPF Simple Box source and independent expected geometry |
+| fixtures/tool/root/ | Tool | Small command-line program and unit test |
 
 Root ci.yml owns repository policy and project locations. Common modules and workflows remain at repository root; local ci.yml/build.yml own product paths and selection. Local build.yml selects tasks without enumerating model files.
 
@@ -16,6 +16,6 @@ The CAD source and model-local configuration are copied from [catalog revision c
 
 Planning evidence pilot: the actual host-check matrix is emitted with producer configuration subset, decision reasons, plan digest, source identity and monotonic planning time. The independent fixture checks the retained full plan and focused/shared selection. Artifact is attempt-named; collector ingestion and general qualification are not yet implemented.
 
-Current branch-based fixture layout: product roots are grouped in `roots/`, independent acceptance code and source selection in `_local_root/`. Every job uses the one resolved reference SHA. The old fixed revisions above are historical pilot evidence, not current configuration. The CAD engine dependency is not validated; no CAD execution claimed.
+Current branch-based fixture layout: product roots are grouped in `fixtures/<id>/root/`, fixture-specific independent acceptance in sibling `test/` directories, and shared CI orchestration and source selection in `_local_root/`. Every job uses the one resolved reference SHA. The old fixed revisions above are historical pilot evidence, not current configuration. The CAD engine dependency is not validated; no CAD execution claimed.
 
-The test repository uses lightweight issue-to-main development; the project-root and consumer integrated branch fixtures remain unchanged.
+The test repository uses lightweight issue-to-main development. Project IDs, consumer integrated branch policy and output identities remain unchanged by the fixture path migration.

@@ -27,7 +27,7 @@ jobs:
     env:
       SCENARIO: ${{ inputs.scenario || 'baseline' }}
       REQUESTED_BRANCH: ${{ inputs.reference_branch || '' }}
-      PYTHONPATH: reference/modules/ci/src
+      PYTHONPATH: reference/modules/ci/src:_local_root/tools
     steps:
       - uses: actions/checkout@v7
         with:
@@ -50,7 +50,7 @@ jobs:
       - name: Run Scenario suite
         env:
           REFERENCE_BRANCH: ${{ steps.target.outputs.branch }}
-        run: python _local_root/tools/scenario.py --scenario "$SCENARIO" suite --reference reference --branch "$REFERENCE_BRANCH" --output scenario-output
+        run: python fixtures/minimal/test/scenario.py --scenario "$SCENARIO" suite --reference reference --branch "$REFERENCE_BRANCH" --output scenario-output
       - name: Retain suite results
         if: always()
         uses: actions/upload-artifact@v7

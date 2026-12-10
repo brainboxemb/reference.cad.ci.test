@@ -14,20 +14,20 @@ class MultiRootAcceptance(unittest.TestCase):
 
     def test_project_identity(self):
         self.assertEqual(
-            [("cad", "roots/cad", "catalog"), ("lib", "roots/lib", "library"), ("minimal", "roots/minimal", "library"), ("tool", "roots/tool", "tool")],
+            [("cad", "fixtures/cad/root", "catalog"), ("lib", "fixtures/lib/root", "library"), ("minimal", "fixtures/minimal/root", "library"), ("tool", "fixtures/tool/root", "tool")],
             [(p.id, str(p.path), p.profile) for p in self.roots.projects])
 
     def test_actual_fixture_changes(self):
-        for name, path in (("lib", "roots/lib/src/fixture_library.py"),
-                           ("cad", "roots/cad/models/box/cbpf/model.py"),
-                           ("tool", "roots/tool/src/fixture_tool.py")):
+        for name, path in (("lib", "fixtures/lib/root/src/fixture_library.py"),
+                           ("cad", "fixtures/cad/root/models/box/cbpf/model.py"),
+                           ("tool", "fixtures/tool/root/src/fixture_tool.py")):
             with self.subTest(project=name):
                 self.assertEqual([name], [p.id for p in self.roots.affected([path])])
 
     def test_shared_change_and_multiple_roots(self):
         self.assertEqual(self.roots.projects, self.roots.affected(["ci.yml"]))
         self.assertEqual(["cad", "tool"], [p.id for p in self.roots.affected(
-            ["roots/cad/build.yml", "roots/tool/ci.yml"])])
+            ["fixtures/cad/root/build.yml", "fixtures/tool/root/ci.yml"])])
 
     def test_distinct_outputs(self):
         for scope in ("main", "test", "dev", "exp"):
@@ -48,12 +48,14 @@ class MultiRootAcceptance(unittest.TestCase):
                 self.assertEqual(archive.read(row["path"]), data)
                 self.assertEqual(row["sha256"], hashlib.sha256(data).hexdigest())
 
-    def test_actual_catalog_model_fixture_metadata(self):
-        import yaml
-        root = Path("roots/cad/models/box")
-        config = yaml.safe_load((root / "ci.yml").read_text())
-        self.assertEqual("forge", config["builder"])
-        self.assertTrue((root / config["source"]).is_file())
-        expected = yaml.safe_load((root / "verify/model.expected.yml").read_text())
-        self.assertEqual([20, 15, 10], expected["bodies"][0]["maximum"])
-        self.assertEqual(40 * 30 * 10, expected["bodies"][0]["volume_mm3"])
+    def test_fixture_boundaries(self):
+        for project in self.roots.projects:
+            with self.subTest(project=project.id):
+                fixture = Path("fixtures") / project.id
+                self.assertEqual(fixture / "root", Path(project.path))
+                self.assertTrue((fixture / "test").is_dir())
+                self.assertFalse((fixture / "root" / "scenarios").exists())
+                self.assertFalse((fixture / "root" / "test").exists())
+        self.assertFalse(Path("roots").exists())
+        self.assertEqual(self.roots.projects, self.roots.affected(
+            ["fixtures/minimal/test/scenarios/success.yml"]))

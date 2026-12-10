@@ -13,7 +13,7 @@ roots:
   modules: modules
   output: build
   projects:
-    lib: roots/lib
-    minimal: roots/minimal
-    cad: roots/cad
-    tool: roots/tool
+    lib: fixtures/lib/root
+    minimal: fixtures/minimal/root
+    cad: fixtures/cad/root
+    tool: fixtures/tool/root

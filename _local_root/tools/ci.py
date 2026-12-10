@@ -73,6 +73,7 @@ def project_checks(revision):
     snapshot(Path("_local_root/ci-selection.json"), ROOT / "ci-candidate.zip", ROOT, revision)
     paths = ("modules/ci/src",)
     tests("test_multi_root.py", pythonpath=paths)
+    tests("test_catalog_fixture.py", directory="fixtures/cad/test/verification")
     plan = ROOT / "log-producer/host-plan.json"
     python("-m", "cad_reference_ci.project_checks", "plan", "--evidence", str(plan),
            pythonpath=paths)
@@ -139,10 +140,10 @@ def main():
         ("reference-selection", lambda: tests("test_reference_selection.py", directory="_local_root/tests")),
         ("snapshot-installation", lambda: policy_checks(revision, branch)),
         ("multi-root-and-projects", lambda: project_checks(revision)),
-        ("scenario-suite", lambda: python("_local_root/tools/scenario.py", "--scenario", "baseline",
+        ("scenario-suite", lambda: python("fixtures/minimal/test/scenario.py", "--scenario", "baseline",
                                           "suite", "--reference", str(REFERENCE), "--branch", branch,
                                           "--output", "scenario-output",
-                                          pythonpath=("reference/modules/ci/src",))),
+                                          pythonpath=("reference/modules/ci/src", "_local_root/tools"))),
         ("run-evidence", lambda: python("_local_root/tools/check_run_evidence.py", COLLECTOR_SHA=revision)),
         ("integrated-snapshot", lambda: integrated_checks(revision)),
     ]

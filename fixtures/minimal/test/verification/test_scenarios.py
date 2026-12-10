@@ -9,8 +9,8 @@ import unittest
 from cad_reference_ci.jobs import resolve, execute_job
 import importlib.util
 
-ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location("scenario", ROOT / "_local_root/tools/scenario.py")
+ROOT = Path(__file__).resolve().parents[4]
+spec = importlib.util.spec_from_file_location("scenario", ROOT / "fixtures/minimal/test/scenario.py")
 scenario = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(scenario)
 

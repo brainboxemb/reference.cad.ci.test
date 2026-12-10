@@ -23,3 +23,7 @@ The owner rejected per-task runners and one workflow run per scenario. The basel
 ## Measured baseline
 
 Actual run 48598925587, fixture 7823c77087e71ab4a98924ee6d3a5a228a9438d1: one runner, four scenarios, seven task results, 0.628 s suite time, 14 s GitHub wall duration (API completion proxy), 11 s job duration. All four scenarios verified. One artifact, ID 16431085170, 6226 bytes. Prior matrix runs used four/five runner jobs for a single scenario and took 43/51 s respectively; these are different workloads, so do not present an exact like-for-like speedup. The measured baseline separates actual suite time from orchestration overhead. Grouped LOG acceptance reads this exact historical run. Remaining regular CI runner fragmentation is outside this correction and requires its own measured baseline.
+
+## Current fixture layout
+
+The product is `fixtures/minimal/root/`. Scenario definitions, selection and independent verification are under `fixtures/minimal/test/`. The product owns executable task files only; scenario expectations are not part of the product configuration. Repository-local CI calls the fixture entrypoint. The manual Scenario CI uses the same entrypoint. Historical matrix and split-runner descriptions above are retained as development evidence, not the current implementation.
