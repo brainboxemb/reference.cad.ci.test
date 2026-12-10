@@ -81,6 +81,10 @@
       "manifest_sha256": "19875e72300fa62a112ca0e9ea24fccacec8b1712357d5547c3435858ee696fe",
       "path": "_local_root/runs/20261210T193046Z_0073s_pr_23_ci_48628995980_a1"
     },
+    "1491288517/48629386087/1": {
+      "manifest_sha256": "2696c4ef3a81986b1de8b0e9cec84181adbe7630cbd93f3493c6472121c174e9",
+      "path": "_local_root/runs/20261210T193243Z_0099s_main_ci_48629386087_a1"
+    },
     "1491288517/48629440292/1": {
       "manifest_sha256": "75b4be783548eb9049e62148afe79459f842e7aa2529dcf4be3f5be36a29ceb9",
       "path": "fixtures/minimal/runs/20261210T193300Z_0013s_other_scenario_48629440292_a1"
