@@ -16,11 +16,11 @@ Prove that a minimal consumer runs the selected reference's CI implementation fr
 | --- | --- | --- |
 | [success](scenarios/success.yml) | One selected passing test | Success; one successful receipt |
 | [failure](scenarios/failure.yml) | One selected failing test | Failure; one failed receipt |
-| [skipped](scenarios/skipped.yml) | Explicitly unselected task | Skipped receipt; no test process |
-| [parallel](scenarios/parallel.yml) | Independent selected tasks | Individual outcomes as specified |
+| [skipped](scenarios/skipped.yml) | Two tasks: one passing selected, one failing unselected | Success; one successful receipt and one skipped receipt; no process for the unselected task |
+| [parallel](scenarios/parallel.yml) | Three selected tasks: pass, fail, pass | Failure; three receipts with success, failure, success |
 | [cancel](scenarios/cancel.yml) | Bounded wait | Separate workflow cancellation; no fabricated completion |
 
 The Scenario YAML files are the exact inputs and expectations. [scenario.py](scenario.py) controls the run and independently verifies Job identity, selected tasks, plan digest, receipts and actual exit status. [test_scenarios.py](verification/test_scenarios.py) verifies the installed consumer roots and finite cases; cancellation planning is checked without waiting. Actual cancellation is a separate lifecycle test.
 
 ## Acceptance and timing
-Baseline runs the four finite scenarios on one runner. Measure installation separately from scenario planning, execution and verification. Retain the actual receipts and suite timing. Keep asynchronous LOG and repository-local tests separate. No reference release, product adoption or performance claim until the exact candidate has passed.
+Baseline runs the four finite scenarios on one runner (four Jobs, seven task receipts, six selected tasks). Measure installation separately from scenario planning, execution and verification. Retain the actual receipts and suite timing. Keep asynchronous LOG and repository-local tests separate. No reference release, product adoption or performance claim until the exact candidate has passed.

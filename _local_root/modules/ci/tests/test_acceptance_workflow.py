@@ -6,6 +6,14 @@ import yaml
 
 
 class AcceptanceWorkflowTests(unittest.TestCase):
+    def test_local_infrastructure_module_boundaries(self):
+        local = Path("_local_root")
+        for name in ("tools", "checks", "tests"):
+            self.assertFalse((local / name).exists())
+        for module in ("ci", "run-evidence"):
+            for directory in ("src", "tests"):
+                self.assertTrue((local / "modules" / module / directory).is_dir())
+
     def test_one_runner_and_one_reference_checkout(self):
         workflow = yaml.load(Path(".github/workflows/ci.yml").read_text(),
                              Loader=yaml.BaseLoader)

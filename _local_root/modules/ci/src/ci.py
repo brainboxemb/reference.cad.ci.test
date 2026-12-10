@@ -137,7 +137,9 @@ def main():
     if observed != os.environ["EXPECTED_SOURCE_SHA"]:
         raise RuntimeError("Acceptance checkout differs from requested source")
     def scenario_checks():
+        started = perf_counter()
         install_fixture_roots(REFERENCE, ("minimal", "lib", "cad", "tool"))
+        print(f"Fixture reference installation (four roots): {perf_counter() - started:.3f} s", flush=True)
         tests("test_scenarios.py", directory="fixtures/minimal/test/verification",
               pythonpath=("fixtures/minimal/root/modules/ci/src",))
 
