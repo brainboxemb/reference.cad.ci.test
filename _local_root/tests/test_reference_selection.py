@@ -12,11 +12,11 @@ spec.loader.exec_module(target)
 class ReferenceSelectionTests(unittest.TestCase):
     def setUp(self):
         self.config = {"schema": 1, "reference": {"repository": target.REPOSITORY,
-            "branch": "dev", "candidate_version": "0.0.0"}}
+            "branch": "main", "candidate_version": "0.0.0"}}
 
     def test_default_and_explicit_branch(self):
-        self.assertEqual("dev", target.branch_target(self.config))
-        for branch in ("main", "exp", "issue/42-feature", "feature/test"):
+        self.assertEqual("main", target.branch_target(self.config))
+        for branch in ("dev", "exp", "issue/42-feature", "feature/test"):
             self.assertEqual(branch, target.branch_target(self.config, branch))
 
     def test_invalid_branch_rejected(self):

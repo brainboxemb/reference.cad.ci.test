@@ -4,3 +4,5 @@ Owner requested a single executable baseline. This independent job checks out ex
 Additional boundary gate: `_local_root/` and active reference workflows are excluded. Compare exact version-stamped consumer workflow bytes at their installed `.github/workflows/` destinations, with no intermediate workflows/ directory. The old identity-path consumer snapshots remain independently tested.
 
 Current runs use the selected reference branch, default DEV. The previous exact pin is historical; the `reference-target` artifact identifies the actual candidate in each run. The independent installed-copy and boundary checks remain mandatory.
+
+MAIN is the new default reference target. The temporary initial qualification override selects reference PR #14; remove it and qualify default MAIN before integrating this test candidate.

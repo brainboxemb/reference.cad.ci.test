@@ -17,3 +17,5 @@ The CAD source and model-local configuration are copied from [catalog revision c
 Planning evidence pilot: the actual host-check matrix is emitted with producer configuration subset, decision reasons, plan digest, source identity and monotonic planning time. The independent fixture checks the retained full plan and focused/shared selection. Artifact is attempt-named; collector ingestion and general qualification are not yet implemented.
 
 Current branch-based fixture layout: product roots are grouped in `roots/`, independent acceptance code and source selection in `_local_root/`. Every job uses the one resolved reference SHA. The old fixed revisions above are historical pilot evidence, not current configuration. The CAD engine dependency is not validated; no CAD execution claimed.
+
+The test repository uses lightweight issue-to-main development; the project-root and consumer integrated branch fixtures remain unchanged.
