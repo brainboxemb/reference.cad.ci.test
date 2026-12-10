@@ -1,0 +1,5 @@
+schema: 1
+reference:
+  repository: brainboxemb/reference.cad.ci
+  branch: main
+  candidate_version: "0.0.0"

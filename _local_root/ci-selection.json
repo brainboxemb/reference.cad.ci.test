@@ -1,0 +1,16 @@
+[
+  "modules/ci/README.md",
+  "modules/ci/ci.yml",
+  "modules/ci/docs/architecture.md",
+  "modules/ci/pyproject.toml",
+  "modules/ci/src/cad_reference_ci/__init__.py",
+  "modules/ci/src/cad_reference_ci/__main__.py",
+  "modules/ci/src/cad_reference_ci/items.py",
+  "modules/ci/src/cad_reference_ci/module_checks.py",
+  "modules/ci/src/cad_reference_ci/project_checks.py",
+  "modules/ci/src/cad_reference_ci/roots.py",
+  "modules/ci/src/cad_reference_ci/runner.py",
+  "modules/ci/tests/test_module_checks.py",
+  "modules/ci/tests/test_project_checks.py",
+  "modules/ci/tests/test_roots.py"
+]

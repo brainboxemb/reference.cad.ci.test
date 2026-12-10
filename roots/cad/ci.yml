@@ -1,0 +1,12 @@
+schema: 1
+profile: catalog
+roots:
+  models: models
+dependencies:
+  forge:
+    repository: brainboxemb/lib.py.cad.cbpf
+    version: 18dfc7c33ce0191dc572619cb4c41fbc374efb17
+    snapshot: step0128
+  solidcraft:
+    image: ghcr.io/brainboxemb/cad-solidcraft:v0.3.13
+    version: 0.57.0
