@@ -1,6 +1,10 @@
 {
   "repository_id": 1491288517,
   "runs": {
+    "1491288517/48610584644/1": {
+      "manifest_sha256": "968dc2071273031fa805d36d8dac1a1736c3e07cb6c85afbf881fa9cd243c2f6",
+      "path": "runs/20261210T175825Z_0062s_main_ci_48610584644_a1"
+    },
     "1491288517/48610640328/1": {
       "manifest_sha256": "0c781f7e6001f827459e9dda57129500e5681cda16ca9b41c7c57e31b99ecf95",
       "path": "runs/20261210T175842Z_0015s_other_scenario_48610640328_a1"
