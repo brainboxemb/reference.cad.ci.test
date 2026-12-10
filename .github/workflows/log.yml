@@ -14,7 +14,7 @@ jobs:
     name: Collect completed CI attempt (read-only pilot)
     runs-on: ubuntu-latest
     env:
-      COLLECTOR_SHA: b4fe1b34e9bcb4b4f3f7269246459998ca855316
+      COLLECTOR_SHA: defe2da9850d43af8b90bcc804d6315850c01b3e
       TARGET_RUN_ID: ${{ github.event.workflow_run.id }}
       TARGET_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
     steps:
