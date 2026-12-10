@@ -1,5 +1,5 @@
 name: Scenario CI
-run-name: Scenario — ${{ inputs.scenario || 'failure' }}
+run-name: Scenario — ${{ inputs.scenario || 'cancel' }}
 
 on:
   push:
@@ -21,13 +21,17 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: isolated-scenario-cancellation-probe
+  cancel-in-progress: true
+
 jobs:
   scenarios:
     name: Scenario suite
     runs-on: ubuntu-latest
     timeout-minutes: 3
     env:
-      SCENARIO: ${{ inputs.scenario || 'failure' }}
+      SCENARIO: ${{ inputs.scenario || 'cancel' }}
       REQUESTED_BRANCH: ${{ inputs.reference_branch || '' }}
       PYTHONPATH: reference/modules/ci/src:_local_root/tools
     steps:
