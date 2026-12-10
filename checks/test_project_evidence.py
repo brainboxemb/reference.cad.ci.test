@@ -16,5 +16,6 @@ class ProjectEvidence(unittest.TestCase):
         self.assertEqual("host-tests", evidence["check"])
         sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
         self.assertEqual(sha, evidence["source_sha"])
+        self.assertEqual(os.environ["EXPECTED_SOURCE_SHA"], sha)
         self.assertEqual([project], sorted(p.name for p in Path("build/test").iterdir()))
         self.assertFalse(Path("build/dev").exists())
