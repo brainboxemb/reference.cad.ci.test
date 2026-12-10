@@ -52,7 +52,8 @@ def main():
     print(f"Historical collectors: 8 invocations, at most 4 workers, {perf_counter() - started:.3f} s",
           flush=True)
     for pattern in ("test_run_evidence.py", "test_log_archive.py",
-                    "test_log_publication.py", "test_scoped_log.py", "test_log_health.py"):
+                    "test_log_publication.py", "test_scoped_log.py", "test_log_health.py",
+                    "test_phase_report.py"):
         invoke("unittest", "discover", "-s", "_local_root/checks", "-p", pattern, "-v")
     invoke("unittest", "discover", "-s", "fixtures/minimal/test/verification",
            "-p", "test_scenario_evidence.py", "-v")
