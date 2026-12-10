@@ -6,31 +6,41 @@ import subprocess
 from pathlib import Path
 import unittest
 
+from run_observation import observed_context, observed_pr
+
 
 class RunEvidenceAcceptance(unittest.TestCase):
     def setUp(self):
         self.names = {p.name: p for p in Path("log").iterdir()}
-        self.assertEqual({"20261210T135151Z_0032s_pr_4_ci_48561022293_a1",
-                          "20261210T141648Z_0029s_pr_4_ci_48565843920_a1"}, set(self.names))
-        self.root = self.names["20261210T135151Z_0032s_pr_4_ci_48561022293_a1"]
+        self.success_name = f"20261210T135151Z_0032s_{observed_context(48561022293)}_ci_48561022293_a1"
+        self.failure_name = f"20261210T141648Z_0029s_{observed_context(48565843920)}_ci_48565843920_a1"
+        self.assertEqual({self.success_name, self.failure_name}, set(self.names))
+        self.root = self.names[self.success_name]
         self.manifest = json.loads((self.root / "manifest.json").read_text())
         self.timing = json.loads((self.root / "timing.json").read_text())
         self.results = json.loads((self.root / "results.json").read_text())
 
     def test_exact_attempt_name_and_identity(self):
-        self.assertEqual("20261210T135151Z_0032s_pr_4_ci_48561022293_a1", self.root.name)
+        self.assertEqual(self.success_name, self.root.name)
         self.assertEqual(self.root.name, self.manifest["display_name"])
         self.assertEqual(48561022293, self.manifest["run_id"])
         self.assertEqual(1, self.manifest["attempt"])
-        self.assertEqual(4, self.manifest["pr_number"])
-        # GitHub reports the current PR association, not the historical base.
-        # This fixture was retargeted from dev to main; compare with the live PR
-        # rather than treating mutable association data as historical evidence.
-        association = self.manifest["pr_association"]
-        self.assertIn(association["base_ref"], {"dev", "main"})
+        pr = observed_pr(48561022293)
+        self.assertEqual(observed_context(48561022293), self.manifest["context"])
         self.assertIsNone(self.manifest["base_ref"])
         self.assertIsNone(self.manifest["base_sha"])
-        self.assertFalse(self.manifest["pr_association"]["head_matches_attempt"])
+        if pr is None:
+            self.assertIsNone(self.manifest["pr_number"])
+            self.assertIsNone(self.manifest["pr_association"])
+        else:
+            self.assertEqual(4, self.manifest["pr_number"])
+            association = self.manifest["pr_association"]
+            self.assertEqual("current_github_run_pr_association", association["basis"])
+            self.assertEqual(pr["number"], association["number"])
+            self.assertEqual(pr["base"]["ref"], association["base_ref"])
+            self.assertEqual(pr["base"]["sha"], association["base_sha"])
+            self.assertEqual(pr["head"]["sha"], association["head_sha"])
+            self.assertFalse(association["head_matches_attempt"])
         self.assertEqual("32b28f54fa104e9faaadc6363e90c393aae8e97f", self.manifest["head_sha"])
         self.assertEqual(os.environ["COLLECTOR_SHA"], self.manifest["collector_revision"])
         self.assertEqual("success", self.manifest["conclusion"])
@@ -60,7 +70,7 @@ class RunEvidenceAcceptance(unittest.TestCase):
         self.assertEqual(64, len(raw["sha256"]))
 
     def test_failed_run_has_own_record_and_preserves_success(self):
-        failed = self.names["20261210T141648Z_0029s_pr_4_ci_48565843920_a1"]
+        failed = self.names[self.failure_name]
         manifest = json.loads((failed / "manifest.json").read_text())
         timing = json.loads((failed / "timing.json").read_text())
         results = json.loads((failed / "results.json").read_text())
