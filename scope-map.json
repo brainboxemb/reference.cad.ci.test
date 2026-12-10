@@ -1,0 +1,4 @@
+{
+  ".github/workflows/ci.yml": "_local_root",
+  ".github/workflows/scenario.yml": "fixtures/minimal"
+}
