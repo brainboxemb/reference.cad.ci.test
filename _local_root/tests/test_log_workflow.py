@@ -1,4 +1,4 @@
-"""Verify the completion workflow's restricted orchestration before activation."""
+"""Verify the completion workflow's restricted publication orchestration."""
 from pathlib import Path
 import re
 import unittest
@@ -17,20 +17,24 @@ class LogWorkflowTests(unittest.TestCase):
                          self.workflow["on"])
         self.assertNotEqual("CI", self.workflow["name"])
 
-    def test_read_only_permissions_and_no_publish_flag(self):
+    def test_write_permission_isolated_to_trusted_completion_job(self):
         self.assertEqual({"actions": "read", "contents": "read"},
                          self.workflow["permissions"])
         jobs = self.workflow["jobs"]
         self.assertEqual({"collect"}, set(jobs))
         job = jobs["collect"]
-        self.assertNotIn("permissions", job)
+        self.assertEqual({"actions": "read", "contents": "write"}, job["permissions"])
         self.assertNotIn("if", job)
         self.assertNotIn("concurrency", self.workflow)
         self.assertNotIn("concurrency", job)
         commands = [s["run"] for s in job["steps"] if "run" in s]
         self.assertEqual(1, len(commands))
         self.assertIn("python -m cad_reference_run_evidence.publish", commands[0])
-        self.assertNotIn("--publish", commands[0])
+        self.assertIn("--publish", commands[0])
+        self.assertIn("--collect-job", commands[0])
+        uploads = [s for s in job["steps"] if "upload-artifact" in s.get("uses", "")]
+        self.assertEqual(1, len(uploads))
+        self.assertEqual("always()", uploads[0]["if"])
 
     def test_reviewed_reference_is_only_checkout(self):
         job = self.workflow["jobs"]["collect"]

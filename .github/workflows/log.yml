@@ -11,10 +11,13 @@ permissions:
 
 jobs:
   collect:
-    name: Collect completed workflow attempt (read-only)
+    name: Collect diagnostics and append public LOG metadata
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
     env:
-      COLLECTOR_SHA: 0053545d9536c62bce3da9fa986749ededc67331
+      COLLECTOR_SHA: 16a7247d6743886f56bf617beca4a0b4827590e1
       TARGET_RUN_ID: ${{ github.event.workflow_run.id }}
       TARGET_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
     steps:
@@ -40,8 +43,9 @@ jobs:
           --attempt "$TARGET_ATTEMPT"
           --collector-revision "$COLLECTOR_SHA"
           --output log
-          --collect-job
-      - name: Retain structured pilot evidence
+          --collect-job --publish
+      - name: Retain structured diagnostic evidence
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: log-${{ env.TARGET_RUN_ID }}-a${{ env.TARGET_ATTEMPT }}
