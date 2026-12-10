@@ -1,0 +1,18 @@
+{
+  "github_conclusion": "success",
+  "jobs": [
+    {
+      "conclusion": "success",
+      "id": 149393054404,
+      "status": "completed"
+    }
+  ],
+  "jobs_inventory_complete": true,
+  "producer_results": null,
+  "raw_logs": {
+    "observed": false,
+    "reason": "PUBLIC_METADATA_ONLY",
+    "retained": false
+  },
+  "schema": 1
+}
