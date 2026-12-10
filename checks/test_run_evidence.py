@@ -93,3 +93,28 @@ class RunEvidenceAcceptance(unittest.TestCase):
                            "sha256": hashlib.sha256(data).hexdigest()}],
                          receipt["requested_configuration"])
         self.assertIsNone(receipt["effective_configuration"])
+
+    def test_prior_receipt_ingested_with_exact_artifact_identity(self):
+        names = list(Path("log-receipt").iterdir())
+        self.assertEqual(1, len(names))
+        root = names[0]
+        manifest = json.loads((root / "manifest.json").read_text())
+        self.assertEqual(48567098093, manifest["run_id"])
+        self.assertEqual("producer-reported", manifest["producer_receipt"]["availability"])
+        producer = json.loads((root / "producer-receipt.json").read_text())
+        self.assertEqual("producer-reported-not-qualification", producer["trust"])
+        self.assertEqual(16416505259, producer["artifact"]["id"])
+        self.assertEqual("sha256:2e635fcccd8cb5ee16d2bf2315f21c2af8f732eae294fd21496b23288a06eb27",
+                         producer["artifact"]["digest"])
+        row = producer["receipt"]
+        self.assertEqual("5a12a064b9c9d007461bd664a2f64b98d8d63ce6", row["checkout_sha"])
+        self.assertEqual(4, row["pr"]["number"])
+        self.assertEqual("fb0277124149bf78920858d67ed246ca6f4187f5", row["pr"]["base_sha"])
+        config = json.loads((root / "configuration.json").read_text())
+        self.assertEqual(row["requested_configuration"], config["requested"])
+        self.assertEqual("ci.yml", config["requested"][0]["path"])
+        self.assertIsNone(config["effective"])
+        self.assertIsNone(manifest["base_sha"])
+        self.assertIsNone(manifest["tested_tree"])
+        self.assertEqual("partial", manifest["completeness"])
+        self.assertIn("effective-configuration", manifest["missing"])

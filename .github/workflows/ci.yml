@@ -213,7 +213,7 @@ jobs:
       contents: read
       actions: read
     env:
-      COLLECTOR_SHA: 6d9811a9fb6081a7e3f5a30b1023200c227aa6e1
+      COLLECTOR_SHA: f7d2cac24751b3830aa86d1db4f504cefc189058
       FIXTURE_RUN_ID: "48561022293"
       FIXTURE_ATTEMPT: "1"
     steps:
@@ -264,6 +264,18 @@ jobs:
           --collector-revision "$COLLECTOR_SHA"
           --output log
           --observe-logs
+      - name: Collect prior original producer receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
+        run: >-
+          python -m cad_reference_run_evidence
+          --repository "$GITHUB_REPOSITORY"
+          --run-id 48567098093
+          --attempt 1
+          --collector-revision "$COLLECTOR_SHA"
+          --output log-receipt
+          --collect-receipt
       - name: Verify collected evidence independently
         run: python -m unittest discover -s checks -p test_run_evidence.py -v
       - name: Retain structured pilot evidence
@@ -271,7 +283,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: run-evidence-pilot-${{ github.run_id }}-${{ github.run_attempt }}
-          path: log/
+          path: |
+            log/
+            log-receipt/
           if-no-files-found: warn
       - name: Retain current producer receipt
         if: always()
