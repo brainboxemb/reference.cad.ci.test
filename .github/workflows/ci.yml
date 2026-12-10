@@ -302,6 +302,8 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - name: Install runtime dependencies
+        run: python -m pip install PyYAML==6.0.2
       - name: Run independent evidence checks
         env:
           GH_TOKEN: ${{ github.token }}
