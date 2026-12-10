@@ -18,3 +18,6 @@ Keep short related tests and scenarios on one runner, with one environment setup
 
 ## Scenario ownership
 Scenarios own the Job request, mocked consumer input and independent expected outcomes. Keep root behavior outside the reference implementation and _local_root infrastructure. No consumer tasks.yml or replacement task registry: the existing Python test action selects normal owner-local unittest files by name.
+
+## Test scope and documentation
+The current Test Plan is docs/dhf/verification/acceptance.md. Fixture-specific details belong to the fixture Test Plan. Keep current design and past Test Reports separate. Test the installed reference's current behavior; do not replay historical API runs in routine CI, repeat its source Unit Tests or add historical scanning/recovery/reporting without an explicit requirement. Use plain engineering English and state exactly what a test does and expects.

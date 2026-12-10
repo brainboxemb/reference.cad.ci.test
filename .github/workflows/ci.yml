@@ -16,7 +16,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   acceptance:
@@ -54,7 +53,6 @@ jobs:
         env:
           REFERENCE_BRANCH: ${{ steps.target.outputs.branch }}
           EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          GH_TOKEN: ${{ github.token }}
         run: python _local_root/modules/ci/src/ci.py
       - name: Retain reference identity
         if: always()
@@ -97,27 +95,6 @@ jobs:
         with:
           name: host-tests-tool
           path: build/test/tool/host-tests.json
-          if-no-files-found: warn
-      - name: Retain structured pilot evidence
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: run-evidence-pilot-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            log/
-            log-receipt/
-            log-plan/
-            log-public/
-            scenario-log/
-            scenario-log-failure/
-            scenario-log-baseline/
-          if-no-files-found: warn
-      - name: Retain current producer receipt
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: producer-receipt-${{ github.run_id }}-${{ github.run_attempt }}-run-evidence
-          path: log-producer/receipt.json
           if-no-files-found: warn
       - name: Retain integrated unpublished snapshot
         if: always()

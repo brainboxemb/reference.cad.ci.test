@@ -143,6 +143,7 @@ def main():
         tests("test_scenarios.py", directory="fixtures/minimal/test/verification",
               pythonpath=("fixtures/minimal/root/modules/ci/src",))
 
+    tests("test_*workflow.py")
     stages = [
         ("reference-selection", lambda: tests("test_reference_selection.py", directory="_local_root/modules/ci/tests")),
         ("snapshot-installation", lambda: policy_checks(revision, branch)),
@@ -152,7 +153,9 @@ def main():
                                           "suite", "--reference", str(REFERENCE), "--branch", branch,
                                           "--output", "scenario-output",
                                           pythonpath=("fixtures/minimal/root/modules/ci/src", "_local_root/modules/ci/src"))),
-        ("run-evidence", lambda: python("_local_root/modules/run-evidence/src/check_run_evidence.py", COLLECTOR_SHA=revision)),
+        ("run-evidence", lambda: tests("test_current_log.py",
+                                      directory="_local_root/modules/run-evidence/tests",
+                                      pythonpath=("fixtures/minimal/root/modules/run-evidence/src",))),
         ("integrated-snapshot", lambda: integrated_checks(revision)),
     ]
     results = []

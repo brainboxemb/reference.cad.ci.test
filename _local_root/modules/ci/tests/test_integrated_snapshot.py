@@ -4,7 +4,6 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import subprocess
-from time import perf_counter
 import unittest
 from zipfile import ZipFile
 
@@ -13,7 +12,6 @@ import cad_reference_release
 from cad_reference_ci.items import discover_modules
 from cad_reference_ci.module_checks import plan
 from cad_reference_ci.roots import load_roots
-from cad_reference_ci.runner import execute_python_tests
 from cad_reference_release.snapshot import stamp, verify
 
 
@@ -69,7 +67,7 @@ class IntegratedSnapshotTests(unittest.TestCase):
                 self.assertEqual(path, selected.get(path))
                 self.assertTrue((Path("copied-reference") / path).is_file())
 
-    def test_execute_exact_installed_modules(self):
+    def test_installed_module_imports(self):
         copied = Path("copied-reference").resolve()
         for package in (cad_reference_ci, cad_reference_release):
             self.assertTrue(Path(package.__file__).resolve().is_relative_to(copied))
@@ -78,8 +76,3 @@ class IntegratedSnapshotTests(unittest.TestCase):
         modules = discover_modules(copied, load_roots(copied))
         self.assertEqual({"branch-cleanup", "ci", "merge-policy", "release", "run-evidence"},
                          {module.id for module in modules})
-        for module in modules:
-            with self.subTest(module=module.id):
-                started = perf_counter()
-                execute_python_tests(module.root / "src", module.root / "tests", cwd=copied)
-                print(f"Installed module {module.id}: {perf_counter() - started:.3f}s", flush=True)

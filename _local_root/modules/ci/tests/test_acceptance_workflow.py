@@ -10,14 +10,15 @@ class AcceptanceWorkflowTests(unittest.TestCase):
         local = Path("_local_root")
         for name in ("tools", "checks", "tests"):
             self.assertFalse((local / name).exists())
-        for module in ("ci", "run-evidence"):
-            for directory in ("src", "tests"):
-                self.assertTrue((local / "modules" / module / directory).is_dir())
+        self.assertTrue((local / "modules/ci/src").is_dir())
+        self.assertTrue((local / "modules/ci/tests").is_dir())
+        self.assertTrue((local / "modules/run-evidence/tests").is_dir())
+        self.assertFalse((local / "modules/run-evidence/src").exists())
 
     def test_one_runner_and_one_reference_checkout(self):
         workflow = yaml.load(Path(".github/workflows/ci.yml").read_text(),
                              Loader=yaml.BaseLoader)
-        self.assertEqual({"contents": "read", "actions": "read"}, workflow["permissions"])
+        self.assertEqual({"contents": "read"}, workflow["permissions"])
         self.assertEqual({"acceptance"}, set(workflow["jobs"]))
         job = workflow["jobs"]["acceptance"]
         self.assertNotIn("strategy", job)
