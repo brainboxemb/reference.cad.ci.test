@@ -1,0 +1,73 @@
+{
+  "attempt": 1,
+  "base_ref": null,
+  "base_sha": null,
+  "collector_revision": "16a7247d6743886f56bf617beca4a0b4827590e1",
+  "completeness": "partial",
+  "conclusion": "success",
+  "context": "other",
+  "display_name": "20261210T175842Z_0015s_other_scenario_48610640328_a1",
+  "event": "push",
+  "files": [
+    {
+      "path": "configuration.json",
+      "sha256": "2f51d7d2f1606dbbc520a4cf8c36405ca7cbcddb09c2de2f910cbb56d63af5cc",
+      "size": 109
+    },
+    {
+      "path": "decisions.json",
+      "sha256": "2f51d7d2f1606dbbc520a4cf8c36405ca7cbcddb09c2de2f910cbb56d63af5cc",
+      "size": 109
+    },
+    {
+      "path": "plan.json",
+      "sha256": "2f51d7d2f1606dbbc520a4cf8c36405ca7cbcddb09c2de2f910cbb56d63af5cc",
+      "size": 109
+    },
+    {
+      "path": "results.json",
+      "sha256": "95e8e352ce0fde797a13d40d2600a4063bca9c7971a4748f126400adf7688be0",
+      "size": 333
+    },
+    {
+      "path": "summary.md",
+      "sha256": "6d1d8d4542a3d1070587d776206b4b61b8f4e68dbe2bcbda6e302be725469fd0",
+      "size": 486
+    },
+    {
+      "path": "timing.json",
+      "sha256": "63b80558af0edba3e90bbf71b6f6945a6f8c84a4d77c6a4edc298e4890b6605e",
+      "size": 694
+    }
+  ],
+  "head_ref": null,
+  "head_sha": "b2e90d20da66524cf8622781d40436db0feaf531",
+  "kind": "run-evidence",
+  "missing": [
+    "configuration",
+    "plan",
+    "decisions",
+    "producer-results",
+    "task-spans",
+    "tested-tree",
+    "workflow-revision",
+    "raw-log-observation",
+    "retained-raw-logs"
+  ],
+  "naming": {
+    "duration_basis": "completed_attempt_updated_at_proxy",
+    "timestamp_basis": "run_started_at"
+  },
+  "pr_association": null,
+  "pr_number": null,
+  "publication_profile": "github-observed-metadata-only",
+  "repository": "brainboxemb/reference.cad.ci.test",
+  "repository_id": 1491288517,
+  "run_id": 48610640328,
+  "run_url": "https://github.com/brainboxemb/reference.cad.ci.test/actions/runs/48610640328/attempts/1",
+  "schema": 1,
+  "scope": null,
+  "tested_tree": null,
+  "workflow": "scenario",
+  "workflow_path": ".github/workflows/scenario.yml"
+}
