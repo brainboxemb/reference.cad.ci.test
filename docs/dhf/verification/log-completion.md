@@ -1,3 +1,7 @@
 # Completion-event LOG tests
 
 The reviewed default-branch LOG listener accepts CI and Scenario CI completion events. It checks out only one pinned reference collector revision, never the producer source or artifacts. The initial workflow is read-only and retains a structured candidate artifact for each exact run ID and attempt. This does not yet append to the public log branch. The existing empty LOG index belongs to repository ID 1491288517. Actual default-branch workflow_run deliveries must be verified before enabling write permissions. Verify success, failure, cancellation, full rerun and concurrent deliveries independently. The public projection records only allowlisted observed GitHub metadata; producer Job plans and task receipts remain Actions artifacts until validated ingestion is implemented.
+
+## Actual Scenario CI preview
+
+Run 48595667938 attempt 1 (fixture db08d54f7768d1bc1c239dd8f834adff928f924d, reference 9531d5f8f0a6e766a10dd5402eb26d1b9ba1eef1) completed successfully. Create Job, Task (pass), Task (omit) and Verify scenario results all passed. The two task jobs overlapped: pass 16:40:40–52 UTC and omit 16:40:41–53 UTC. The omit task's execution step was skipped, its skip-record step succeeded. Retained plan artifact 16429076348 and task receipts 16428262910 and 16429486518 are the exact inputs for independent read-only collection. The new collector supports Job diagnostics, but public writes still exclude producer data. Default-branch delivery and live LOG branch writes remain open.
