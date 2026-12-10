@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import subprocess
 from pathlib import Path
 import unittest
 
@@ -70,3 +71,25 @@ class RunEvidenceAcceptance(unittest.TestCase):
         self.assertEqual("success", self.manifest["conclusion"])
         self.assertTrue(results["raw_logs"]["observed"])
         self.assertFalse(results["raw_logs"]["retained"])
+
+    def test_current_producer_receipt_has_original_event_and_config(self):
+        receipt = json.loads(Path("log-producer/receipt.json").read_text())
+        event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+        sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+        tree = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], text=True).strip()
+        self.assertEqual(int(os.environ["GITHUB_RUN_ID"]), receipt["run_id"])
+        self.assertEqual(int(os.environ["GITHUB_RUN_ATTEMPT"]), receipt["attempt"])
+        self.assertEqual(sha, receipt["checkout_sha"])
+        self.assertEqual(tree, receipt["checkout_tree"])
+        self.assertEqual(os.environ["GITHUB_SHA"], receipt["event_sha"])
+        self.assertEqual(os.environ["GITHUB_WORKFLOW_SHA"], receipt["workflow_sha"])
+        if receipt["event"] == "pull_request":
+            self.assertEqual(event["number"], receipt["pr"]["number"])
+            self.assertEqual(event["pull_request"]["head"]["sha"], receipt["pr"]["head_sha"])
+            self.assertEqual(event["pull_request"]["base"]["sha"], receipt["pr"]["base_sha"])
+            self.assertEqual("pr-head", receipt["checkout_basis"])
+        data = Path("ci.yml").read_bytes()
+        self.assertEqual([{"path": "ci.yml", "source_sha": sha, "size": len(data),
+                           "sha256": hashlib.sha256(data).hexdigest()}],
+                         receipt["requested_configuration"])
+        self.assertIsNone(receipt["effective_configuration"])

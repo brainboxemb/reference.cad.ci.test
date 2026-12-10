@@ -213,7 +213,7 @@ jobs:
       contents: read
       actions: read
     env:
-      COLLECTOR_SHA: 7c36710d1ff52946e0681798788a0d53f43c7a66
+      COLLECTOR_SHA: 6d9811a9fb6081a7e3f5a30b1023200c227aa6e1
       FIXTURE_RUN_ID: "48561022293"
       FIXTURE_ATTEMPT: "1"
     steps:
@@ -233,6 +233,13 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - name: Capture current original event and configuration
+        env:
+          PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
+        run: >-
+          python -m cad_reference_run_evidence.capture
+          --config ci.yml
+          --output log-producer/receipt.json
       - name: Collect exact completed attempt
         env:
           GH_TOKEN: ${{ github.token }}
@@ -265,4 +272,11 @@ jobs:
         with:
           name: run-evidence-pilot-${{ github.run_id }}-${{ github.run_attempt }}
           path: log/
+          if-no-files-found: warn
+      - name: Retain current producer receipt
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: producer-receipt-${{ github.run_id }}-${{ github.run_attempt }}-run-evidence
+          path: log-producer/receipt.json
           if-no-files-found: warn
