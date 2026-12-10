@@ -37,7 +37,7 @@ def main():
     collect(48596796629, "scenario-log-failure", "--collect-job", public=True)
     collect(48598925587, "scenario-log-baseline", "--collect-job", public=True)
     for pattern in ("test_run_evidence.py", "test_log_archive.py",
-                    "test_log_publication.py", "test_scoped_log.py"):
+                    "test_log_publication.py", "test_scoped_log.py", "test_log_health.py"):
         invoke("unittest", "discover", "-s", "_local_root/checks", "-p", pattern, "-v")
     invoke("unittest", "discover", "-s", "fixtures/minimal/test/verification",
            "-p", "test_scenario_evidence.py", "-v")

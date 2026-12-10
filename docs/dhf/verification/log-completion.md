@@ -38,3 +38,7 @@ Scoped candidate reference `076283b83dbfa3935ff93e0f2bdb91d5c032f66f` passed PR 
 2. Retain trusted diagnostic artifact identities and develop per-scope performance summaries (reference #25). Durable producer data requires an explicit allowlist and retention decision.
 3. Consolidate consumer CI scheduling (reference #19) using the measured minimal baseline. Add standalone library/tool and later CAD execution only with explicit reviewed workflow ownership; a fixture exercised inside the repository CI is not a standalone fixture run.
 4. Extend independent BUILD/DOC/PAGES and release/update acceptance only after the LOG baseline is stable. Preserve one runner for short related tasks and keep publication asynchronous.
+
+## Read-only LOG health and missing attempt plan
+
+Reference issue #24: test actual scoped archive commit `1565637d8cfa9cc43f21842d75d649f099a304d8` in a disposable bare remote. Verify all seven stored records, compare selected archived CI and Scenario attempts, identify five missing pre-activation attempts including both failure retries and cancellation, and exclude the LOG workflow itself. The health report must keep the original archive ref unchanged. No backfill writes, no automatic recovery trigger, no producer execution. The check uses explicit historical IDs, not an exhaustive coverage claim. Report measured archive inspection and API observation durations independently. This PR selects the reference candidate only until reference MAIN integration.
