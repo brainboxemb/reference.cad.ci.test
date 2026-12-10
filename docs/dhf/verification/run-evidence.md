@@ -1,0 +1,5 @@
+# Run evidence pilot
+
+Related [reference PR #10](https://github.com/brainboxemb/reference.cad.ci/pull/10). Read-only acceptance against the collector candidate 9d38f5e134f176cc41f48b49972f5efbcdc8a5fc. The fixture uses completed [run 48561022293, attempt 1](https://github.com/brainboxemb/reference.cad.ci.test/actions/runs/48561022293/attempts/1). Independently observed API metadata: PR #4, target dev, start 13:51:51Z, completed-attempt updated_at 13:52:23Z, four job durations 10, 11, 11, 16 seconds. Expected name 20261210T135151Z_0032s_pr_4_ci_48561022293_a1, wall proxy 32 s, job sum 48 s.
+
+Collect with the test repository's read-only token. Retain the compact structured pilot artifact. Raw GitHub log archive is observed and hashed but not retained yet; this is explicitly incomplete evidence. No external publication, no persistent LOG branch, no automatic collector, no product execution required by this job. Successful checks prove the naming/metadata/observation slice only; failed/cancelled/repeated collection and durable output gates remain open.

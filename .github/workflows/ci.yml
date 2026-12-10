@@ -205,3 +205,52 @@ jobs:
           name: host-tests-${{ matrix.project }}
           path: build/test/${{ matrix.project }}/host-tests.json
           if-no-files-found: warn
+
+  run-evidence:
+    name: Independent run evidence pilot
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    env:
+      COLLECTOR_SHA: 9d38f5e134f176cc41f48b49972f5efbcdc8a5fc
+      FIXTURE_RUN_ID: "48561022293"
+      FIXTURE_ATTEMPT: "1"
+    steps:
+      - name: Check out acceptance fixture
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Check out exact unpublished collector candidate
+        uses: actions/checkout@v7
+        with:
+          repository: brainboxemb/reference.cad.ci
+          ref: ${{ env.COLLECTOR_SHA }}
+          path: run-evidence-candidate
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Collect exact completed attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
+        run: >-
+          python -m cad_reference_run_evidence
+          --repository "$GITHUB_REPOSITORY"
+          --run-id "$FIXTURE_RUN_ID"
+          --attempt "$FIXTURE_ATTEMPT"
+          --collector-revision "$COLLECTOR_SHA"
+          --output log
+          --observe-logs
+      - name: Verify collected evidence independently
+        run: python -m unittest discover -s checks -p test_run_evidence.py -v
+      - name: Retain structured pilot evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: run-evidence-pilot-${{ github.run_id }}-${{ github.run_attempt }}
+          path: log/
+          if-no-files-found: warn
