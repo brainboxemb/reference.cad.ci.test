@@ -32,6 +32,7 @@ class LogWorkflowTests(unittest.TestCase):
         self.assertIn("python -m cad_reference_run_evidence.publish", commands[0])
         self.assertIn("--publish", commands[0])
         self.assertIn("--collect-job", commands[0])
+        self.assertIn("--collect-artifact-reference", commands[0])
         self.assertEqual(2, commands[0].count("--archive-scope "))
         self.assertIn("--archive-scope .github/workflows/ci.yml=_local_root", commands[0])
         self.assertIn("--archive-scope .github/workflows/scenario.yml=fixtures/minimal", commands[0])

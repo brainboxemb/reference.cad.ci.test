@@ -32,6 +32,29 @@ CASES = (
      16435921476, 48608855044, 16434063734),
 )
 
+# Independent expected GitHub artifact metadata (not producer JSON).
+REFERENCES = {
+    16435516652: ("f7a9dd517e257439625b83a4e82bd90ebd59bba29d64f1df6430e5db0b2d7ea3", 1725,
+                  "2026-12-10T17:46:38Z", "2027-03-10T17:46:29Z"),
+    16433739037: ("51c96d4eb718bc5d73cbe643b22f5ba714bb0ed264086a8514d2cef4a70e9c4d", 1722,
+                  "2026-12-10T17:47:53Z", "2027-03-10T17:47:43Z"),
+    16434022947: ("9ae426edfe02f87d244e64028f886968364ce8614eef02151b80cc1c44854711", 1720,
+                  "2026-12-10T17:48:39Z", "2027-03-10T17:48:28Z"),
+    16435860607: ("4eb60480a688c7729f21736bdbb062898690172d8e448104dbcb450971dc295f", 938,
+                  "2026-12-10T17:49:20Z", "2027-03-10T17:48:41Z"),
+    16435921476: ("a3c093a0348069c2989bf161dd13cee4470787f2886fbd65c381e627de115101", 1723,
+                  "2026-12-10T17:49:32Z", "2027-03-10T17:49:06Z"),
+}
+
+
+def expected_reference(artifact_id):
+    digest, size, created, expires = REFERENCES[artifact_id]
+    return {"kind": "scenario-suite", "availability": "available",
+            "basis": "github-api-run-link-name-and-creation-window",
+            "content_verified": False, "artifact_id": artifact_id,
+            "digest": "sha256:" + digest, "size_in_bytes": size,
+            "created_at": created, "expires_at": expires}
+
 
 class CompletedScenarioLogTests(unittest.TestCase):
     def read_delivery(self, client, run_id, attempt, log_run, log_artifact):
@@ -80,7 +103,12 @@ class CompletedScenarioLogTests(unittest.TestCase):
         self.assertEqual("push", manifest["event"])
         self.assertEqual(1, delivered["timing.json"]["jobs_total_observed"])
         self.assertEqual(outcome, delivered["results.json"]["github_conclusion"])
-        metadata, diagnostics = collect_projections(client, REPO, run_id, attempt, collect_job=True)
+        metadata, diagnostics = collect_projections(client, REPO, run_id, attempt,
+                                                    collect_job=True, collect_reference=True)
+        reference = expected_reference(suite_artifact)
+        self.assertEqual(reference, metadata["manifest.json"]["diagnostic_artifact"])
+        self.assertEqual(reference, diagnostics["manifest.json"]["diagnostic_artifact"])
+        self.assertNotIn("diagnostic_artifact", manifest)
         self.assertEqual(outcome, metadata["manifest.json"]["conclusion"])
         self.assertEqual("github-observed-metadata-only", metadata["manifest.json"]["publication_profile"])
         self.assertNotIn("job_plan", metadata["manifest.json"])
@@ -140,7 +168,7 @@ class CompletedScenarioLogTests(unittest.TestCase):
 
             index = json.loads(read("index.json"))
             self.assertEqual({f"1491288517/{r}/{a}" for r, a, *_ in CASES}, set(index["runs"]))
-            for run_id, attempt, outcome, *_ in CASES:
+            for run_id, attempt, outcome, _, suite_artifact, *_ in CASES:
                 entry = index["runs"][f"1491288517/{run_id}/{attempt}"]
                 prefix = entry["path"] + "/"
                 raw_manifest = read(prefix + "manifest.json")
@@ -149,6 +177,7 @@ class CompletedScenarioLogTests(unittest.TestCase):
                 self.assertEqual(outcome, manifest["conclusion"])
                 self.assertEqual("github-observed-metadata-only", manifest["publication_profile"])
                 self.assertNotIn("job_plan", manifest)
+                self.assertEqual(expected_reference(suite_artifact), manifest["diagnostic_artifact"])
                 self.assertIsNone(manifest["head_ref"])
                 self.assertEqual("not-collected", json.loads(read(prefix + "plan.json"))["availability"])
                 self.assertIsNone(json.loads(read(prefix + "results.json"))["producer_results"])
