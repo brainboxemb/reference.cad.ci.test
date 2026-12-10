@@ -1,0 +1,156 @@
+name: Scenario CI
+run-name: Scenario — ${{ inputs.scenario || 'success' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Infrastructure scenario
+        required: true
+        type: choice
+        options: [success, failure, skipped, parallel, cancel]
+        default: success
+      reference_branch:
+        description: Reference branch (empty uses local configuration)
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Create Job
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      sha: ${{ steps.revision.outputs.sha }}
+    env:
+      SCENARIO: ${{ inputs.scenario }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install PyYAML==6.0.2
+      - name: Select reference branch
+        id: target
+        env:
+          REQUESTED_BRANCH: ${{ inputs.reference_branch || '' }}
+        run: python _local_root/tools/reference.py target --requested "$REQUESTED_BRANCH" --github-output "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: brainboxemb/reference.cad.ci
+          ref: refs/heads/${{ steps.target.outputs.branch }}
+          path: reference
+          persist-credentials: false
+      - name: Record reference revision
+        id: revision
+        run: >-
+          python _local_root/tools/reference.py record
+          --branch "${{ steps.target.outputs.branch }}"
+          --checkout reference
+          --output scenario-output/reference-target.json
+          --github-output "$GITHUB_OUTPUT"
+      - name: Create scenario task selection
+        run: python _local_root/tools/scenario.py --scenario "$SCENARIO" prepare --output scenario-output
+      - name: Resolve Job Test Plan
+        id: plan
+        env:
+          PYTHONPATH: reference/modules/ci/src
+        run: >-
+          python -m cad_reference_ci.jobs plan
+          --project minimal --id "$SCENARIO"
+          --request scenario-output/request.json
+          --output scenario-output/job.json
+          --github-output "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: job-plan-${{ github.run_id }}-a${{ github.run_attempt }}
+          path: scenario-output/
+          if-no-files-found: error
+
+  tasks:
+    name: Task (${{ matrix.task_id }})
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      TASK_ID: ${{ matrix.task_id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: brainboxemb/reference.cad.ci
+          ref: ${{ needs.plan.outputs.sha }}
+          path: reference
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install PyYAML==6.0.2
+      - uses: actions/download-artifact@v7
+        with:
+          name: job-plan-${{ github.run_id }}-a${{ github.run_attempt }}
+          path: scenario-output
+      - name: Execute selected test
+        if: matrix.selected
+        env:
+          PYTHONPATH: reference/modules/ci/src
+        run: >-
+          python -m cad_reference_ci.jobs run
+          --job scenario-output/job.json --task "$TASK_ID"
+          --output task-output/task-result.json
+      - name: Record explicitly skipped task
+        if: "!matrix.selected"
+        env:
+          PYTHONPATH: reference/modules/ci/src
+        run: >-
+          python -m cad_reference_ci.jobs run
+          --job scenario-output/job.json --task "$TASK_ID"
+          --output task-output/task-result.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: task-result-${{ github.run_id }}-a${{ github.run_attempt }}-${{ matrix.task_id }}
+          path: task-output/task-result.json
+          if-no-files-found: warn
+
+  verify:
+    name: Verify scenario results
+    needs: [plan, tasks]
+    if: always() && !cancelled() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    env:
+      SCENARIO: ${{ inputs.scenario }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install PyYAML==6.0.2
+      - uses: actions/download-artifact@v7
+        with:
+          name: job-plan-${{ github.run_id }}-a${{ github.run_attempt }}
+          path: scenario-output
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: task-result-${{ github.run_id }}-a${{ github.run_attempt }}-*
+          path: task-results
+      - name: Verify actual task receipts
+        run: >-
+          python _local_root/tools/scenario.py --scenario "$SCENARIO"
+          verify --plan scenario-output/job.json --results task-results

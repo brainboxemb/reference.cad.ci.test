@@ -1,0 +1,9 @@
+schema: 1
+id: cancel
+job:
+  tasks:
+    - {id: wait, task: wait, selected: true}
+expected:
+  conclusion: cancelled
+  tasks:
+    wait: cancelled

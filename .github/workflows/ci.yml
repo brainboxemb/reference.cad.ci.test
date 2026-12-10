@@ -40,7 +40,7 @@ jobs:
       - name: Select requested branch
         id: target
         env:
-          REQUESTED_BRANCH: ${{ inputs.reference_branch || '' }}
+          REQUESTED_BRANCH: ${{ inputs.reference_branch || (github.event_name == 'pull_request' && 'issue/17-job-plans') || '' }}
         run: python _local_root/tools/reference.py target --requested "$REQUESTED_BRANCH" --github-output "$GITHUB_OUTPUT"
       - name: Resolve branch checkout
         uses: actions/checkout@v7
@@ -478,3 +478,27 @@ jobs:
           name: integrated-reference-candidate
           path: integrated-candidate.zip
           if-no-files-found: error
+
+  scenarios:
+    name: Integration Tests — custom Jobs
+    needs: resolve
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: brainboxemb/reference.cad.ci
+          ref: ${{ needs.resolve.outputs.sha }}
+          path: reference
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install PyYAML==6.0.2
+      - name: Exercise actual scenario Jobs
+        env:
+          PYTHONPATH: reference/modules/ci/src
+        run: python -m unittest discover -s _local_root/tests -p test_scenarios.py -v

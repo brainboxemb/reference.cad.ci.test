@@ -14,7 +14,7 @@ class MultiRootAcceptance(unittest.TestCase):
 
     def test_project_identity(self):
         self.assertEqual(
-            [("cad", "roots/cad", "catalog"), ("lib", "roots/lib", "library"), ("tool", "roots/tool", "tool")],
+            [("cad", "roots/cad", "catalog"), ("lib", "roots/lib", "library"), ("minimal", "roots/minimal", "library"), ("tool", "roots/tool", "tool")],
             [(p.id, str(p.path), p.profile) for p in self.roots.projects])
 
     def test_actual_fixture_changes(self):
@@ -31,7 +31,7 @@ class MultiRootAcceptance(unittest.TestCase):
 
     def test_distinct_outputs(self):
         for scope in ("main", "test", "dev", "exp"):
-            for name in ("cad", "lib", "tool"):
+            for name in ("cad", "lib", "minimal", "tool"):
                 self.assertEqual(f"build/{scope}/{name}",
                                  str(self.roots.output_path(scope, name)))
 

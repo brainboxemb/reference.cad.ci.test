@@ -14,5 +14,6 @@ roots:
   output: build
   projects:
     lib: roots/lib
+    minimal: roots/minimal
     cad: roots/cad
     tool: roots/tool

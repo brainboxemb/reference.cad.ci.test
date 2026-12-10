@@ -1,0 +1,13 @@
+schema: 1
+id: parallel
+job:
+  tasks:
+    - {id: pass_a, task: success, selected: true}
+    - {id: fail_b, task: failure, selected: true}
+    - {id: pass_c, task: success, selected: true}
+expected:
+  conclusion: failure
+  tasks:
+    pass_a: success
+    fail_b: failure
+    pass_c: success
