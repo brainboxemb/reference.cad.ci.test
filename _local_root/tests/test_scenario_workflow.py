@@ -11,7 +11,7 @@ class ScenarioWorkflowTests(unittest.TestCase):
                               Loader=yaml.BaseLoader)
 
     def test_one_runner_for_all_baseline_scenarios(self):
-        self.assertIn("pull_request", self.data["on"])
+        self.assertEqual({"workflow_dispatch"}, set(self.data["on"]))
         self.assertEqual(["baseline", "success", "failure", "skipped", "parallel", "cancel"],
                          self.data["on"]["workflow_dispatch"]["inputs"]["scenario"]["options"])
         self.assertEqual("baseline", self.data["on"]["workflow_dispatch"]["inputs"]["scenario"]["default"])

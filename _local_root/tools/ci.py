@@ -139,6 +139,10 @@ def main():
         ("reference-selection", lambda: tests("test_reference_selection.py", directory="_local_root/tests")),
         ("snapshot-installation", lambda: policy_checks(revision, branch)),
         ("multi-root-and-projects", lambda: project_checks(revision)),
+        ("scenario-suite", lambda: python("_local_root/tools/scenario.py", "--scenario", "baseline",
+                                          "suite", "--reference", str(REFERENCE), "--branch", branch,
+                                          "--output", "scenario-output",
+                                          pythonpath=("reference/modules/ci/src",))),
         ("run-evidence", lambda: python("_local_root/tools/check_run_evidence.py", COLLECTOR_SHA=revision)),
         ("integrated-snapshot", lambda: integrated_checks(revision)),
     ]

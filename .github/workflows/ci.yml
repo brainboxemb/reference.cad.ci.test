@@ -126,6 +126,13 @@ jobs:
           name: integrated-reference-candidate
           path: integrated-candidate.zip
           if-no-files-found: warn
+      - name: Retain scenario suite
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: scenario-suite-${{ github.run_id }}-a${{ github.run_attempt }}
+          path: scenario-output/
+          if-no-files-found: warn
       - name: Retain acceptance timing
         if: always()
         uses: actions/upload-artifact@v7

@@ -5,3 +5,5 @@ This directory owns the test repository's local orchestration, acceptance checks
 Product fixtures live under `roots/`. The tested consumer configuration is the repository-root ci.yml. The branch-based candidate uses unpublished version 0.0.0 in isolated runner directories, not a released consumer dependency. Historical run-evidence fixtures deliberately refer to fixed observed runs and artifacts.
 
 Source development targets main directly through qualified issue PRs. The integrated consumer root configuration remains a test fixture; dev/exp refs are retained for controlled lifecycle tests.
+
+Regular PR Checks and CI Build include the finite scenario suite in the same software execution and retain its receipts. The Scenario CI workflow is manual-only for explicit lifecycle scenarios, including cancellation. The manual workflow keeps its own completed-run evidence and does not add a runner to PR Checks.

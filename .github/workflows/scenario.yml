@@ -2,13 +2,6 @@ name: Scenario CI
 run-name: Scenario — ${{ inputs.scenario || 'baseline' }}
 
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'roots/minimal/**'
-      - '_local_root/tools/scenario.py'
-      - '.github/workflows/scenario.yml'
-      - '.github/workflows/log.yml'
   workflow_dispatch:
     inputs:
       scenario:
@@ -33,12 +26,12 @@ jobs:
     timeout-minutes: 3
     env:
       SCENARIO: ${{ inputs.scenario || 'baseline' }}
-      REQUESTED_BRANCH: ${{ inputs.reference_branch || (github.event_name == 'pull_request' && 'issue/17-job-plans') || '' }}
+      REQUESTED_BRANCH: ${{ inputs.reference_branch || '' }}
       PYTHONPATH: reference/modules/ci/src
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
