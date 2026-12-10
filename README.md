@@ -4,6 +4,7 @@ Independent branch-based qualification of [reference.cad.ci](https://github.com/
 
 - [Independent local infrastructure](_local_root/README.md)
 - [Acceptance fixtures](fixtures/README.md)
+- [Minimal consumer Test Plan](fixtures/minimal/test/TEST_PLAN.md)
 - [Acceptance plan](docs/dhf/verification/acceptance.md)
 - [Agent instructions](AGENTS.md)
 

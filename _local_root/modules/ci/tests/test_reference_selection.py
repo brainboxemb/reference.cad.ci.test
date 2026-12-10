@@ -4,7 +4,7 @@ from pathlib import Path
 import unittest
 
 spec = importlib.util.spec_from_file_location("reference_target",
-    Path(__file__).resolve().parents[1] / "tools/reference.py")
+    Path(__file__).resolve().parents[1] / "src/reference.py")
 target = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(target)
 

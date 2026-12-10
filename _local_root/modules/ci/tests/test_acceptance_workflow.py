@@ -21,7 +21,7 @@ class AcceptanceWorkflowTests(unittest.TestCase):
                                 "brainboxemb/reference.cad.ci" for s in checkouts))
         self.assertEqual(1, sum(s.get("uses", "").startswith("actions/setup-python@") for s in steps))
         self.assertEqual(1, sum("pip install" in s.get("run", "") for s in steps))
-        self.assertEqual(1, sum(s.get("run") == "python _local_root/tools/ci.py" for s in steps))
+        self.assertEqual(1, sum(s.get("run") == "python _local_root/modules/ci/src/ci.py" for s in steps))
         self.assertFalse(any("download-artifact" in s.get("uses", "") for s in steps))
         self.assertEqual(1, sum(s.get("with", {}).get("path") == "scenario-output/"
                                 for s in steps))

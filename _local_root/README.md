@@ -1,9 +1,12 @@
 # Independent acceptance infrastructure
 
-This directory owns the test repository's local orchestration, acceptance checks and selections. It is not supplied by the reference snapshot. The workflow resolves the reference branch once at run start (default main; explicit branch override via workflow_dispatch). All acceptance checks share one runner, one Python installation and one exact reference checkout. Snapshot installation, host planning, execution, verification and evidence collection run through the local CI entrypoint. A disposable local worktree isolates the policy snapshot selection; no intermediate artifacts are transferred between runners. The independent completion workflow and Pages publication remain separate. A new run can resolve a newer branch head. The reference-local root is never copied into the test repository.
+Repository-local software belongs to modules, separate from consumer fixtures.
 
-Product fixtures live under `fixtures/<id>/root/`; independent scenario definitions and fixture-specific verification live under the sibling `fixtures/<id>/test/`. This local root owns the repository CI and shared cross-fixture checks, not the product or its scenario definitions. The tested consumer configuration is the repository-root ci.yml. The branch-based candidate uses unpublished version 0.0.0 in isolated runner directories, not a released consumer dependency. Historical run-evidence fixtures deliberately refer to fixed observed runs and artifacts.
+| Module | Responsibility |
+| --- | --- |
+| [CI](modules/ci/README.md) | Reference selection, installation, one-runner acceptance and configuration/consumer checks |
+| [Run evidence](modules/run-evidence/README.md) | Independent historical LOG checks |
 
-Source development targets main directly through qualified issue PRs. The integrated consumer root configuration remains a test fixture; dev/exp refs are retained for controlled lifecycle tests.
+`ci.yml` selects the exact reference revision. Each fixture root receives a candidate snapshot with reference-owned modules, workflows and site files, preserving consumer configuration. The source checkout is used for assembly and independent reference checks only, not standalone Job execution. See [Minimal Test Plan](../fixtures/minimal/test/TEST_PLAN.md).
 
-Regular PR Checks and CI Build include the finite scenario suite in the same software execution and retain its receipts. The Scenario CI workflow is manual-only for explicit lifecycle scenarios, including cancellation. The manual workflow keeps its own completed-run evidence and does not add a runner to PR Checks.
+The separate multi-root test still exercises the aggregate consumer configuration. All normal acceptance stages share one runner. Independent Scenario CI and LOG remain separate.

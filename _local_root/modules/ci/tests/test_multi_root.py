@@ -39,7 +39,7 @@ class MultiRootAcceptance(unittest.TestCase):
         import cad_reference_ci.roots as planner
         self.assertTrue(Path(planner.__file__).resolve().is_relative_to(
             Path("modules/ci/src").resolve()))
-        selection = json.loads(Path("_local_root/ci-selection.json").read_text())
+        selection = json.loads(Path("_local_root/modules/ci/data/ci-selection.json").read_text())
         record = json.loads(Path(".reference/installed.json").read_text())
         self.assertEqual(selection, sorted(row["path"] for row in record["files"]))
         with ZipFile("ci-candidate.zip") as archive:

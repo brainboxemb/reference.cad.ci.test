@@ -20,7 +20,13 @@ class ScenarioWorkflowTests(unittest.TestCase):
         job = self.data["jobs"]["scenarios"]
         for key in ("permissions", "needs", "strategy"):
             self.assertNotIn(key, job)
+        self.assertEqual("fixtures/minimal/root/modules/ci/src:_local_root/modules/ci/src", job["env"]["PYTHONPATH"])
         steps = job["steps"]
+        install = [i for i, step in enumerate(steps) if "install-fixtures" in step.get("run", "")]
+        suite = [i for i, step in enumerate(steps) if "scenario.py" in step.get("run", "")]
+        self.assertEqual(1, len(install))
+        self.assertEqual(1, len(suite))
+        self.assertLess(install[0], suite[0])
         self.assertEqual(1, sum(s.get("uses", "").startswith("actions/setup-python@") for s in steps))
         self.assertEqual(1, sum("pip install" in s.get("run", "") for s in steps))
         self.assertEqual(1, sum("scenario.py" in s.get("run", "") for s in steps))
