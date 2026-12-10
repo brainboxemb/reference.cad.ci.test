@@ -7,7 +7,7 @@ import unittest
 from zipfile import ZipFile
 
 from cad_reference_ci.module_checks import plan
-from cad_reference_release.snapshot import verify
+from cad_reference_release.snapshot import stamp, verify
 
 
 class IntegratedSnapshotTests(unittest.TestCase):
@@ -33,3 +33,20 @@ class IntegratedSnapshotTests(unittest.TestCase):
         self.assertTrue(Path("copied-reference/.github/workflows/ci.yml").is_file())
         self.assertTrue(Path("copied-reference/.github/workflows/pages.yml").is_file())
         self.assertTrue(Path("copied-reference/.github/workflows/merge-policy.yml").is_file())
+
+    def test_local_root_excluded_and_consumer_workflows_are_relocated(self):
+        selection = json.loads(Path("integrated/distribution/selection.json").read_text())
+        self.assertFalse(Path("copied-reference/_local_root").exists())
+        self.assertFalse(Path("copied-reference/workflows").exists())
+        for name in ("ci.yml", "pages.yml", "merge-policy.yml"):
+            target = ".github/workflows/" + name
+            self.assertEqual("workflows/" + name, selection[target])
+            source = (Path("integrated") / selection[target]).read_bytes()
+            expected, marked = stamp(target, source, os.environ["INTEGRATED_VERSION"])
+            self.assertTrue(marked)
+            self.assertEqual(expected, (Path("copied-reference") / target).read_bytes())
+        self.assertIn(b"cad_reference_ci.module_checks",
+                      Path("copied-reference/.github/workflows/ci.yml").read_bytes())
+        self.assertNotIn(b"_local_root", Path("copied-reference/.github/workflows/ci.yml").read_bytes())
+        self.assertIn(b"_local_root/tools/ci.py",
+                      Path("integrated/.github/workflows/ci.yml").read_bytes())

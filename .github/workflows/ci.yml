@@ -347,7 +347,7 @@ jobs:
     name: Independent integrated snapshot acceptance
     runs-on: ubuntu-latest
     env:
-      INTEGRATED_SHA: ca17af17c8f34da4c1c284e0faa7a62d1b31bcbd
+      INTEGRATED_SHA: 911f9a7da7af904d6b3969b19ed422751fec68db
       INTEGRATED_VERSION: "0.0.0"
     steps:
       - name: Check out acceptance fixture
