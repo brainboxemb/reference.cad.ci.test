@@ -9,6 +9,7 @@ import unittest
 from cad_reference_run_evidence.archive import LocalArchive
 from cad_reference_run_evidence.github import GitHub
 from cad_reference_run_evidence.health import health_report
+from cad_reference_run_evidence.recovery import recover_local
 
 
 REPO = "brainboxemb/reference.cad.ci.test"
@@ -58,3 +59,59 @@ class LogHealthAcceptance(unittest.TestCase):
                               for row in report["recovery_plan"]})
             self.assertEqual(SEED, archive.head())
             print("LOG health:", json.dumps(report, sort_keys=True))
+
+            # Reuse the same isolated archive; the health report is not a
+            # write authorization. Recovery rechecks source and archive state.
+            run_ids = sorted({run for (run, _), (status, _, _) in EXPECTED.items()
+                              if status == "missing"})
+            revision = os.environ["COLLECTOR_SHA"]
+            recovered = recover_local(archive, client, REPO, 1491288517, run_ids, revision)
+            self.assertEqual("completed", recovered["status"])
+            self.assertEqual(5, recovered["planned_attempts"])
+            self.assertEqual(SEED, recovered["initial_commit"])
+            self.assertEqual(5, len(recovered["appended"]))
+            final = recovered["final_commit"]
+            self.assertNotEqual(SEED, final)
+
+            def read(commit, path):
+                return subprocess.check_output(
+                    ["git", "-C", str(repo), "show", f"{commit}:{path}"])
+
+            original = json.loads(read(SEED, "index.json"))
+            updated = json.loads(read(final, "index.json"))
+            self.assertEqual(12, len(updated["runs"]))
+            for key, entry in original["runs"].items():
+                self.assertEqual(entry, updated["runs"][key])
+                prefix = entry["path"] + "/"
+                manifest = read(SEED, prefix + "manifest.json")
+                self.assertEqual(manifest, read(final, prefix + "manifest.json"))
+                for member in json.loads(manifest)["files"]:
+                    self.assertEqual(read(SEED, prefix + member["path"]),
+                                     read(final, prefix + member["path"]))
+            for (run, attempt), (status, scope, outcome) in EXPECTED.items():
+                if status != "missing":
+                    continue
+                entry = updated["runs"][f"1491288517/{run}/{attempt}"]
+                self.assertTrue(entry["path"].startswith(scope + "/runs/"))
+                manifest = json.loads(read(final, entry["path"] + "/manifest.json"))
+                self.assertEqual((run, attempt, outcome, revision),
+                                 tuple(manifest[k] for k in ("run_id", "attempt", "conclusion",
+                                                             "collector_revision")))
+                self.assertEqual("github-observed-metadata-only", manifest["publication_profile"])
+                results = json.loads(read(final, entry["path"] + "/results.json"))
+                self.assertTrue(results["jobs_inventory_complete"])
+                self.assertIsNone(results["producer_results"])
+                self.assertFalse(results["raw_logs"]["retained"])
+            for scope, count in (("_local_root", 6), ("fixtures/minimal", 6)):
+                index = json.loads(read(final, scope + "/index.json"))
+                self.assertEqual(count, len(index["runs"]))
+                self.assertEqual({key: entry for key, entry in updated["runs"].items()
+                                  if entry["path"].startswith(scope + "/")}, index["runs"])
+            repeat = recover_local(archive, client, REPO, 1491288517, run_ids, revision)
+            self.assertEqual("completed", repeat["status"])
+            self.assertEqual(0, repeat["planned_attempts"])
+            self.assertEqual([], repeat["appended"])
+            self.assertEqual(final, repeat["final_commit"])
+            self.assertEqual(final, archive.head())
+            print("Local LOG recovery:", json.dumps(recovered, sort_keys=True))
+            print("Local LOG recovery repeat:", json.dumps(repeat, sort_keys=True))
