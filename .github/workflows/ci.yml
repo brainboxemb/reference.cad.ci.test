@@ -342,3 +342,76 @@ jobs:
           name: producer-receipt-${{ github.run_id }}-${{ github.run_attempt }}-run-evidence
           path: log-producer/receipt.json
           if-no-files-found: warn
+
+  integrated-snapshot:
+    name: Independent integrated snapshot acceptance
+    runs-on: ubuntu-latest
+    env:
+      INTEGRATED_SHA: ca17af17c8f34da4c1c284e0faa7a62d1b31bcbd
+      INTEGRATED_VERSION: "0.0.0"
+    steps:
+      - name: Check out acceptance fixture
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Check out exact integrated reference
+        uses: actions/checkout@v7
+        with:
+          repository: brainboxemb/reference.cad.ci
+          ref: ${{ env.INTEGRATED_SHA }}
+          path: integrated
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install runtime dependencies
+        run: python -m pip install PyYAML==6.0.2
+      - name: Assemble candidate snapshot
+        env:
+          PYTHONPATH: integrated/modules/release/src
+        run: >-
+          python -m cad_reference_release assemble
+          --repository integrated
+          --source-sha "$INTEGRATED_SHA"
+          --version "$INTEGRATED_VERSION"
+          --selection integrated/distribution/selection.json
+          --output integrated-candidate.zip
+      - name: Install into independent isolated directory
+        env:
+          PYTHONPATH: integrated/modules/release/src
+        run: >-
+          python -m cad_reference_release install
+          --archive integrated-candidate.zip
+          --source-sha "$INTEGRATED_SHA"
+          --version "$INTEGRATED_VERSION"
+          --root copied-reference
+          --selection integrated/distribution/selection.json
+      - name: Verify installed inventory and actual module discovery
+        env:
+          PYTHONPATH: copied-reference/modules/ci/src:copied-reference/modules/release/src
+        run: python -m unittest discover -s checks -p test_integrated_snapshot.py -v
+      - name: Set up Hugo
+        uses: peaceiris/actions-hugo@v3
+        with:
+          hugo-version: "0.169.0"
+          extended: true
+      - name: Render copied TEST site
+        env:
+          HUGO_PARAMS_CADSCOPE: test
+        run: >-
+          hugo --source copied-reference/site
+          --destination "$GITHUB_WORKSPACE/copied-site"
+          --baseURL https://brainboxemb.github.io/reference.cad.ci/test/
+      - name: Verify rendered copied site
+        env:
+          CAD_SCOPE: test
+          CAD_SITE: copied-site
+        run: python -m unittest discover -s copied-reference/modules/pages/tests -v
+      - name: Retain integrated unpublished snapshot
+        uses: actions/upload-artifact@v7
+        with:
+          name: integrated-reference-candidate
+          path: integrated-candidate.zip
+          if-no-files-found: error

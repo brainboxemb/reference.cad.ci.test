@@ -1,0 +1,3 @@
+# Integrated reference acceptance
+
+Owner requested a single executable baseline. This independent job checks out exact candidate ca17af17c8f34da4c1c284e0faa7a62d1b31bcbd, assembles an unpublished 0.0.0 snapshot from its explicit 88-file distribution selection, installs into an isolated consumer directory, verifies every file digest and comment-capable version header, checks dynamic discovery of the five shared Python modules and renders/tests the copied Hugo TEST site. Existing independent multi-root, policy and logging fixtures are retained until consolidated lifecycle qualification. No source branch integration, official release or write-capable workflow is authorized by this test.
