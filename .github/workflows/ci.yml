@@ -361,6 +361,8 @@ jobs:
           --collect-receipt
           --collect-host-plan
       - name: Verify collected evidence independently
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python -m unittest discover -s _local_root/checks -p test_run_evidence.py -v
       - name: Verify append-only LOG archive on local bare Git repository
         env:
@@ -379,6 +381,7 @@ jobs:
           --output log-public
       - name: Verify restricted projection and remote lease
         env:
+          GH_TOKEN: ${{ github.token }}
           PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
         run: python -m unittest discover -s _local_root/checks -p test_log_publication.py -v
       - name: Retain structured pilot evidence

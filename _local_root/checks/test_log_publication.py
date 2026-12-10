@@ -5,6 +5,8 @@ import subprocess
 import tempfile
 import unittest
 
+from run_observation import observed_context
+
 from cad_reference_run_evidence.publish import RemoteArchive
 
 
@@ -14,7 +16,7 @@ class PublicationAcceptance(unittest.TestCase):
         self.assertEqual(1, len(names))
         record = names[0]
         manifest = json.loads((record / "manifest.json").read_text())
-        self.assertEqual("20261210T143444Z_0037s_pr_4_ci_48569491099_a1", record.name)
+        self.assertEqual(f"20261210T143444Z_0037s_{observed_context(48569491099)}_ci_48569491099_a1", record.name)
         self.assertEqual(48569491099, manifest["run_id"])
         self.assertEqual("github-observed-metadata-only", manifest["publication_profile"])
         self.assertIsNone(manifest["head_ref"])
