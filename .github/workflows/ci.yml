@@ -378,6 +378,8 @@ jobs:
           --version "$INTEGRATED_VERSION"
           --selection integrated/distribution/selection.json
           --output integrated-candidate.zip
+      - name: Initialize isolated consumer root
+        run: mkdir copied-reference
       - name: Install into independent isolated directory
         env:
           PYTHONPATH: integrated/modules/release/src
