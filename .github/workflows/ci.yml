@@ -227,7 +227,7 @@ jobs:
       contents: read
       actions: read
     env:
-      COLLECTOR_SHA: 66bc7dd280fd75ddd23ba42d686286470b94b394
+      COLLECTOR_SHA: b4fe1b34e9bcb4b4f3f7269246459998ca855316
       FIXTURE_RUN_ID: "48561022293"
       FIXTURE_ATTEMPT: "1"
     steps:
@@ -309,6 +309,21 @@ jobs:
         env:
           PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
         run: python -m unittest discover -s checks -p test_log_archive.py -v
+      - name: Collect restricted public metadata for publication pilot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
+        run: >-
+          python -m cad_reference_run_evidence.publish
+          --repository "$GITHUB_REPOSITORY"
+          --run-id 48569491099
+          --attempt 1
+          --collector-revision "$COLLECTOR_SHA"
+          --output log-public
+      - name: Verify restricted projection and remote lease
+        env:
+          PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
+        run: python -m unittest discover -s checks -p test_log_publication.py -v
       - name: Retain structured pilot evidence
         if: always()
         uses: actions/upload-artifact@v7
@@ -318,6 +333,7 @@ jobs:
             log/
             log-receipt/
             log-plan/
+            log-public/
           if-no-files-found: warn
       - name: Retain current producer receipt
         if: always()
