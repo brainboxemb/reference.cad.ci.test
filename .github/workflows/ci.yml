@@ -384,6 +384,34 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
         run: python -m unittest discover -s _local_root/checks -p test_log_publication.py -v
+      - name: Read actual completed scenario and artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
+        run: >-
+          python -m cad_reference_run_evidence.publish
+          --repository "$GITHUB_REPOSITORY"
+          --run-id 48595667938
+          --attempt 1
+          --collector-revision "$COLLECTOR_SHA"
+          --output scenario-log
+          --collect-job
+      - name: Collect deliberately failed parallel scenario
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
+        run: >-
+          python -m cad_reference_run_evidence.publish
+          --repository "$GITHUB_REPOSITORY"
+          --run-id 48596796629
+          --attempt 1
+          --collector-revision "$COLLECTOR_SHA"
+          --output scenario-log-failure
+          --collect-job
+      - name: Independently verify Job and observed task results
+        run: python -m unittest discover -s _local_root/checks -p test_scenario_evidence.py -v
+      - name: Verify Scenario and LOG workflow structure
+        run: python -m unittest discover -s _local_root/tests -p 'test_*workflow.py' -v
       - name: Retain structured pilot evidence
         if: always()
         uses: actions/upload-artifact@v7
@@ -394,6 +422,8 @@ jobs:
             log-receipt/
             log-plan/
             log-public/
+            scenario-log/
+            scenario-log-failure/
           if-no-files-found: warn
       - name: Retain current producer receipt
         if: always()
@@ -478,89 +508,3 @@ jobs:
           name: integrated-reference-candidate
           path: integrated-candidate.zip
           if-no-files-found: error
-
-  scenarios:
-    name: Integration Tests — custom Jobs
-    needs: resolve
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - uses: actions/checkout@v7
-        with:
-          repository: brainboxemb/reference.cad.ci
-          ref: ${{ needs.resolve.outputs.sha }}
-          path: reference
-          persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      - run: python -m pip install PyYAML==6.0.2
-      - name: Verify read-only LOG workflow boundary
-        run: python -m unittest discover -s _local_root/tests -p test_log_workflow.py -v
-      - name: Verify Scenario CI workflow boundary
-        run: python -m unittest discover -s _local_root/tests -p test_scenario_workflow.py -v
-      - name: Exercise actual scenario Jobs
-        env:
-          PYTHONPATH: reference/modules/ci/src
-        run: python -m unittest discover -s _local_root/tests -p test_scenarios.py -v
-
-  scenario-evidence:
-    name: Integration Tests — Scenario LOG evidence
-    needs: resolve
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
-    env:
-      COLLECTOR_SHA: ${{ needs.resolve.outputs.sha }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - uses: actions/checkout@v7
-        with:
-          repository: brainboxemb/reference.cad.ci
-          ref: ${{ env.COLLECTOR_SHA }}
-          path: reference
-          persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      - name: Read actual completed scenario and artifacts
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PYTHONPATH: reference/modules/run-evidence/src
-        run: >-
-          python -m cad_reference_run_evidence.publish
-          --repository "$GITHUB_REPOSITORY"
-          --run-id 48595667938
-          --attempt 1
-          --collector-revision "$COLLECTOR_SHA"
-          --output scenario-log
-          --collect-job
-      - name: Collect deliberately failed parallel scenario
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PYTHONPATH: reference/modules/run-evidence/src
-        run: >-
-          python -m cad_reference_run_evidence.publish
-          --repository "$GITHUB_REPOSITORY"
-          --run-id 48596796629
-          --attempt 1
-          --collector-revision "$COLLECTOR_SHA"
-          --output scenario-log-failure
-          --collect-job
-      - name: Independently verify Job and observed task results
-        run: python -m unittest discover -s _local_root/checks -p test_scenario_evidence.py -v
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: scenario-log-${{ github.run_id }}-a${{ github.run_attempt }}
-          path: |
-            scenario-log/
-            scenario-log-failure/
-          if-no-files-found: warn

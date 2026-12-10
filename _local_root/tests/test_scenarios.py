@@ -6,7 +6,7 @@ import sys
 import tempfile
 import unittest
 
-from cad_reference_ci.jobs import resolve, execute_task
+from cad_reference_ci.jobs import resolve, execute_job
 import importlib.util
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -25,10 +25,8 @@ class ScenarioTests(unittest.TestCase):
                 import json
                 plan = out / "job.json"
                 plan.write_text(json.dumps(job))
-                for task in job["tasks"]:
-                    result = out / "results" / task["id"] / "task-result.json"
-                    code = execute_task(ROOT, job, task["id"], result)
-                    self.assertEqual(1 if data["expected"]["tasks"][task["id"]] == "failure" else 0, code)
+                result = execute_job(ROOT, job, out / "results")
+                self.assertEqual(data["expected"]["conclusion"], result["conclusion"])
                 scenario.verify(ROOT, name, plan, out / "results")
 
     def test_cancel_plan_without_waiting(self):

@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from time import perf_counter
 
 import yaml
 
@@ -68,18 +69,75 @@ def verify(root, scenario, plan_path, result_dir):
     print(f"Scenario {scenario}: verified {len(receipts)} task results; expected run {actual}")
 
 
+def suite(root, output, reference, branch, selection):
+    """Run all finite baseline scenarios together; retain actual task outcomes."""
+    from cad_reference_ci.jobs import resolve, execute_job, write_new
+    from reference import record
+
+    root = root.resolve()
+    start = perf_counter()
+    if output.exists():
+        raise ValueError("suite output already exists")
+    output.mkdir(parents=True)
+    reference_sha = record(branch, reference, output / "reference-target.json")
+    names = ("success", "failure", "skipped", "parallel") if selection == "baseline" else (selection,)
+    summary = []
+    for name in names:
+        data = load(root, name)
+        folder = output / name
+        folder.mkdir()
+        t = perf_counter()
+        job = resolve(root, "minimal", name, data["job"]["tasks"],
+                      scheduler="local-parallel" if name == "parallel" else "local")
+        write_new(folder / "job.json", job)
+        plan_seconds = perf_counter() - t
+        result = execute_job(root, job, folder / "results")
+        if name == "cancel":
+            # A normal completion is not a successful cancellation test.
+            raise AssertionError("cancel scenario completed without cancellation")
+        t = perf_counter()
+        verify(root, name, folder / "job.json", folder / "results")
+        verification_seconds = perf_counter() - t
+        if result["conclusion"] != data["expected"]["conclusion"]:
+            raise AssertionError("scenario outcome mismatch")
+        summary.append({"scenario": name, "actual_conclusion": result["conclusion"],
+                        "expected_conclusion": data["expected"]["conclusion"],
+                        "plan_seconds": plan_seconds, "execution_seconds": result["elapsed_seconds"],
+                        "verification_seconds": verification_seconds,
+                        "tasks": len(job["tasks"]),
+                        "selected_tasks": sum(t["selected"] for t in job["tasks"])})
+    total = perf_counter() - start
+    write_new(output / "suite.json", {
+        "schema": 1, "kind": "scenario-suite", "selection": selection,
+        "reference_sha": reference_sha, "source_sha": subprocess.check_output(
+            ["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip(),
+        "elapsed_seconds": total, "scenarios": summary})
+    print(f"Suite {selection}: {len(summary)} scenarios, "
+          f"{sum(r['tasks'] for r in summary)} tasks, {total:.3f} s")
+    # The baseline is an acceptance suite; expected failures remain visible in
+    # the actual task/scenario results. A single deliberately failing manual
+    # scenario still propagates its actual failure to GitHub.
+    return int(selection != "baseline" and summary[0]["actual_conclusion"] == "failure")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("."))
-    parser.add_argument("--scenario", required=True)
+    parser.add_argument("--scenario", default="baseline")
     sub = parser.add_subparsers(dest="command", required=True)
     prepare_parser = sub.add_parser("prepare")
     prepare_parser.add_argument("--output", type=Path, required=True)
     check = sub.add_parser("verify")
     check.add_argument("--plan", type=Path, required=True)
     check.add_argument("--results", type=Path, required=True)
+    batch = sub.add_parser("suite")
+    batch.add_argument("--output", type=Path, required=True)
+    batch.add_argument("--reference", type=Path, required=True)
+    batch.add_argument("--branch", required=True)
     args = parser.parse_args()
     if args.command == "prepare":
         prepare(args.root, args.scenario, args.output)
-    else:
+    elif args.command == "verify":
         verify(args.root, args.scenario, args.plan, args.results)
+    else:
+        raise SystemExit(suite(args.root, args.output, args.reference, args.branch, args.scenario))

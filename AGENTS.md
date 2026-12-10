@@ -12,3 +12,6 @@ Existing dev/exp branches are retained for controlled lifecycle fixtures, not re
 
 ## Engineering terminology
 Use PR Checks, CI Build, Test Plan, Test Results, Test Report, Unit Tests, Integration Tests and Verification. Reserve Qualification for formal qualification processes. Use these terms in new and updated engineering documentation, CI workflows, software and reports. Keep historical records and existing machine-readable interfaces unchanged unless explicitly migrating them.
+
+## CI performance baseline
+Keep short related tests and scenarios on one runner, with one environment setup. Do not allocate runners to individual tasks, plans, verification or scenarios without a measured reason or actual isolation/platform requirement. Measure the minimal baseline first, including startup overhead versus execution. Keep execution logic in owned software. Workflow YAML declares triggers, permissions, environment and concise tool entrypoints; no inline Python or shell programs. Keep LOG and output publication independent. Do not claim workflow duration as actual task time.
