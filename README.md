@@ -2,8 +2,10 @@
 
 Isolated integration and acceptance consumer of [reference.cad.ci](https://github.com/brainboxemb/reference.cad.ci).
 
-Status: bootstrap only. No CI, merge or publication behavior has been qualified.
+Status: initial independent read-only fixture. No live merge, cleanup or Pages behavior is accepted.
 
-This repository is intended for real GitHub lifecycle qualification (PRs, authorization, merge strategies, cleanup, permanent lanes and MAIN/TEST/DEV/EXP publication). It must not contain production CAD models or publish to the reference or production repositories. Keep test fixtures and evidence tied to the exact reference revision. Do not copy evolving policies here as another authority.
+- [Acceptance plan](docs/dhf/verification/acceptance.md)
+- [Agent instructions](AGENTS.md)
+- [Pinned reference candidate](ci.yml)
 
-The separate test repository is not the same as the rolling /test/ publication scope. Its detailed role and fixture selection will be reviewed in the reference repository before executable qualification.
+This repository is intended for real GitHub lifecycle qualification, separate from the rolling /test/ website scope. It must not publish to the reference or production repositories.
