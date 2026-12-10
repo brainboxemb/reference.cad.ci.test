@@ -54,7 +54,7 @@ class IntegratedSnapshotTests(unittest.TestCase):
         self.assertIn(b"cad_reference_ci.module_checks",
                       Path("copied-reference/.github/workflows/ci.yml").read_bytes())
         self.assertNotIn(b"_local_root", Path("copied-reference/.github/workflows/ci.yml").read_bytes())
-        self.assertIn(b"_local_root/tools/ci.py",
+        self.assertIn(b"_local_root/modules/ci/src/ci.py",
                       Path("reference/.github/workflows/ci.yml").read_bytes())
 
     def test_complete_tracked_python_inventory(self):
