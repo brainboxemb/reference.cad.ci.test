@@ -1,3 +1,3 @@
-# Local CI acceptance module
+# CI test runner
 
-`src/` owns the local runner and reference selection/installation. `tests/` contains independent CI and snapshot checks. `data/` contains explicit selections for the existing policy and multi-root tests. The standalone fixture installs the selected snapshot in its consumer root. See the [Test Plan](../../../fixtures/minimal/test/TEST_PLAN.md).
+[src/ci.py](src/ci.py) runs the [Test Plan](../../../docs/dhf/verification/acceptance.md). [src/reference.py](src/reference.py) selects and installs the reference. The tests verify installation, project selection and the consumer workflow. Scenario inputs and expected outcomes are defined in the fixture, not here.
