@@ -227,7 +227,7 @@ jobs:
       contents: read
       actions: read
     env:
-      COLLECTOR_SHA: a636764401e416d89e2df17283583a121d063d2a
+      COLLECTOR_SHA: 66bc7dd280fd75ddd23ba42d686286470b94b394
       FIXTURE_RUN_ID: "48561022293"
       FIXTURE_ATTEMPT: "1"
     steps:
@@ -305,6 +305,10 @@ jobs:
           --collect-host-plan
       - name: Verify collected evidence independently
         run: python -m unittest discover -s checks -p test_run_evidence.py -v
+      - name: Verify append-only LOG archive on local bare Git repository
+        env:
+          PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
+        run: python -m unittest discover -s checks -p test_log_archive.py -v
       - name: Retain structured pilot evidence
         if: always()
         uses: actions/upload-artifact@v7
