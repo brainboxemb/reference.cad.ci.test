@@ -36,7 +36,7 @@ jobs:
       - name: Select requested reference branch
         id: target
         env:
-          REQUESTED_BRANCH: ${{ inputs.reference_branch || '' }}
+          REQUESTED_BRANCH: ${{ inputs.reference_branch || (github.event_name == 'pull_request' && 'issue/25-phase-report') || '' }}
         run: python _local_root/tools/reference.py target --requested "$REQUESTED_BRANCH" --github-output "$GITHUB_OUTPUT"
       - name: Check out selected reference
         uses: actions/checkout@v7
