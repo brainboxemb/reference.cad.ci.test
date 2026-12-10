@@ -1,0 +1,48 @@
+name: LOG
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  collect:
+    name: Collect completed CI attempt (read-only pilot)
+    runs-on: ubuntu-latest
+    env:
+      COLLECTOR_SHA: b4fe1b34e9bcb4b4f3f7269246459998ca855316
+      TARGET_RUN_ID: ${{ github.event.workflow_run.id }}
+      TARGET_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+    steps:
+      - name: Check out pinned reference collector only
+        uses: actions/checkout@v7
+        with:
+          repository: brainboxemb/reference.cad.ci
+          ref: ${{ env.COLLECTOR_SHA }}
+          path: reference
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Collect completed CI attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: reference/modules/run-evidence/src
+        run: >-
+          python -m cad_reference_run_evidence.publish
+          --repository "$GITHUB_REPOSITORY"
+          --run-id "$TARGET_RUN_ID"
+          --attempt "$TARGET_ATTEMPT"
+          --collector-revision "$COLLECTOR_SHA"
+          --output log
+      - name: Retain structured pilot evidence
+        uses: actions/upload-artifact@v7
+        with:
+          name: log-${{ env.TARGET_RUN_ID }}-a${{ env.TARGET_ATTEMPT }}
+          path: log/
+          if-no-files-found: error
