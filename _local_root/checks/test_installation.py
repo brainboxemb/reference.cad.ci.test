@@ -15,7 +15,7 @@ class SnapshotInstallationTests(unittest.TestCase):
         self.archive = Path(os.environ["SNAPSHOT"])
         self.version = os.environ["CANDIDATE_VERSION"]
         self.sha = os.environ["CANDIDATE_SHA"]
-        self.paths = json.loads(Path(".reference/selection.json").read_text())
+        self.paths = json.loads(Path("_local_root/selection.json").read_text())
         self.state = json.loads(Path(".reference/installed.json").read_text())
 
     def test_exact_snapshot_identity_and_local_bytes(self):

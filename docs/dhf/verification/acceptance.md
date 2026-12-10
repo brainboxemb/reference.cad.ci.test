@@ -16,3 +16,7 @@ Reference candidate: [75b5e7ed04e2d9874f6be4bd336791ce31b20788](https://github.c
 | A10 | Performance and release/pin behavior | NOT VERIFIED |
 
 The independent policy tests exercise A01–A03. The snapshot acceptance checks separately verify complete membership, installed version, hashes, byte identity, preservation of tracked local files, and repeated installation. This candidate run is not evidence of live GitHub merge, cleanup, release or update PR behavior. Record exact workflow source and candidate revision with outcomes. No write-capable test is enabled.
+
+## Branch-based acceptance
+
+The owner selected DEV as default and arbitrary explicit reference branches for candidate qualification. The test-local configuration and dispatcher resolve the requested branch once, retain its SHA as a workflow artifact, and supply that exact SHA to every dependent job. The source branch can advance without changing an in-progress run. Product consumers remain on released snapshots. The earlier fixed SHA above identifies historical evidence only.

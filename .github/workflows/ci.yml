@@ -6,16 +6,70 @@ on:
   push:
     branches: [main, dev, exp]
   workflow_dispatch:
+    inputs:
+      reference_branch:
+        description: Reference branch to qualify (empty uses local configuration)
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 jobs:
+  resolve:
+    name: Resolve selected reference branch
+    runs-on: ubuntu-latest
+    outputs:
+      branch: ${{ steps.target.outputs.branch }}
+      sha: ${{ steps.revision.outputs.sha }}
+    steps:
+      - name: Check out acceptance fixture
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install local runtime
+        run: python -m pip install PyYAML==6.0.2
+      - name: Test independent reference selection
+        run: python -m unittest discover -s _local_root/tests -p test_reference_selection.py -v
+      - name: Select requested branch
+        id: target
+        env:
+          REQUESTED_BRANCH: ${{ inputs.reference_branch || '' }}
+        run: python _local_root/tools/reference.py target --requested "$REQUESTED_BRANCH" --github-output "$GITHUB_OUTPUT"
+      - name: Resolve branch checkout
+        uses: actions/checkout@v7
+        with:
+          repository: brainboxemb/reference.cad.ci
+          ref: refs/heads/${{ steps.target.outputs.branch }}
+          path: selected-reference
+          persist-credentials: false
+      - name: Record exact reference revision
+        id: revision
+        run: >-
+          python _local_root/tools/reference.py record
+          --branch "${{ steps.target.outputs.branch }}"
+          --checkout selected-reference
+          --output log-producer/reference-target.json
+          --github-output "$GITHUB_OUTPUT"
+      - name: Retain reference identity
+        uses: actions/upload-artifact@v7
+        with:
+          name: reference-target-${{ github.run_id }}-${{ github.run_attempt }}
+          path: log-producer/reference-target.json
+          if-no-files-found: error
+
   policy:
     name: Independent snapshot acceptance
+    needs: resolve
     runs-on: ubuntu-latest
     env:
-      CANDIDATE_SHA: 75b5e7ed04e2d9874f6be4bd336791ce31b20788
+      CANDIDATE_SHA: ${{ needs.resolve.outputs.sha }}
+      REFERENCE_BRANCH: ${{ needs.resolve.outputs.branch }}
       CANDIDATE_VERSION: "0.0.0"
       SNAPSHOT: reference-candidate.zip
     steps:
@@ -38,7 +92,7 @@ jobs:
       - name: Install runtime dependencies
         run: python -m pip install PyYAML==6.0.2
       - name: Verify configured candidate
-        run: python -m unittest discover -s checks -p test_pin.py -v
+        run: python -m unittest discover -s _local_root/checks -p test_pin.py -v
       - name: Assemble unpublished snapshot
         env:
           PYTHONPATH: reference/modules/release/src
@@ -47,7 +101,7 @@ jobs:
           --repository reference
           --source-sha "$CANDIDATE_SHA"
           --version "$CANDIDATE_VERSION"
-          --selection .reference/selection.json
+          --selection _local_root/selection.json
           --output "$SNAPSHOT"
       - name: Copy from snapshot into local checkout
         env:
@@ -58,15 +112,15 @@ jobs:
           --source-sha "$CANDIDATE_SHA"
           --version "$CANDIDATE_VERSION"
           --root .
-          --selection .reference/selection.json
+          --selection _local_root/selection.json
       - name: Verify exact copied files and repeatability
         env:
           PYTHONPATH: modules/release/src
-        run: python -m unittest discover -s checks -p test_installation.py -v
+        run: python -m unittest discover -s _local_root/checks -p test_installation.py -v
       - name: Run independent tests against local copies
         env:
           PYTHONPATH: modules/merge-policy/src:modules/branch-cleanup/src
-        run: python -m unittest discover -s tests -v
+        run: python -m unittest discover -s _local_root/tests -p test_reference_policy.py -v
       - name: Retain unpublished acceptance snapshot
         uses: actions/upload-artifact@v7
         with:
@@ -75,12 +129,13 @@ jobs:
           if-no-files-found: error
   multi-root:
     name: Independent copied multi-root planner
+    needs: resolve
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       count: ${{ steps.plan.outputs.count }}
     env:
-      PLANNER_SHA: 98acb2e7ba07c9ee312e6fb51c2b6afb3e1d9a93
+      PLANNER_SHA: ${{ needs.resolve.outputs.sha }}
       PLANNER_VERSION: "0.0.0"
       PLANNER_ARCHIVE: ci-candidate.zip
     steps:
@@ -100,7 +155,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: brainboxemb/reference.cad.ci
-          ref: 75b5e7ed04e2d9874f6be4bd336791ce31b20788
+          ref: ${{ needs.resolve.outputs.sha }}
           path: snapshot-tool
           persist-credentials: false
       - name: Set up Python
@@ -117,7 +172,7 @@ jobs:
           --repository root-planner
           --source-sha "$PLANNER_SHA"
           --version "$PLANNER_VERSION"
-          --selection .reference/ci-selection.json
+          --selection _local_root/ci-selection.json
           --output "$PLANNER_ARCHIVE"
       - name: Install exact local CI files
         env:
@@ -128,11 +183,11 @@ jobs:
           --source-sha "$PLANNER_SHA"
           --version "$PLANNER_VERSION"
           --root .
-          --selection .reference/ci-selection.json
+          --selection _local_root/ci-selection.json
       - name: Verify copied planner against actual roots
         env:
           PYTHONPATH: modules/ci/src
-        run: python -m unittest discover -s checks -p test_multi_root.py -v
+        run: python -m unittest discover -s _local_root/checks -p test_multi_root.py -v
       - name: Plan independent host checks
         id: plan
         env:
@@ -144,7 +199,7 @@ jobs:
       - name: Verify actual host plan and selection reasons
         env:
           PYTHONPATH: modules/ci/src
-        run: python -m unittest discover -s checks -p test_host_plan.py -v
+        run: python -m unittest discover -s _local_root/checks -p test_host_plan.py -v
       - name: Retain host planning evidence
         if: always()
         uses: actions/upload-artifact@v7
@@ -161,14 +216,14 @@ jobs:
 
   project-host:
     name: Project host tests (${{ matrix.project }})
-    needs: multi-root
+    needs: [resolve, multi-root]
     if: needs.multi-root.outputs.count != '0'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.multi-root.outputs.matrix) }}
     env:
-      PLANNER_SHA: 98acb2e7ba07c9ee312e6fb51c2b6afb3e1d9a93
+      PLANNER_SHA: ${{ needs.resolve.outputs.sha }}
       PLANNER_VERSION: "0.0.0"
       PROJECT_ID: ${{ matrix.project }}
       EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -182,7 +237,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: brainboxemb/reference.cad.ci
-          ref: 75b5e7ed04e2d9874f6be4bd336791ce31b20788
+          ref: ${{ needs.resolve.outputs.sha }}
           path: snapshot-tool
           persist-credentials: false
       - name: Set up Python
@@ -205,13 +260,13 @@ jobs:
           --source-sha "$PLANNER_SHA"
           --version "$PLANNER_VERSION"
           --root .
-          --selection .reference/ci-selection.json
+          --selection _local_root/ci-selection.json
       - name: Run project-local host checks
         env:
           PYTHONPATH: modules/ci/src
         run: python -m cad_reference_ci.project_checks run --scope test --project "$PROJECT_ID"
       - name: Verify isolated evidence
-        run: python -m unittest discover -s checks -p test_project_evidence.py -v
+        run: python -m unittest discover -s _local_root/checks -p test_project_evidence.py -v
       - name: Retain project evidence
         if: always()
         uses: actions/upload-artifact@v7
@@ -222,12 +277,13 @@ jobs:
 
   run-evidence:
     name: Independent run evidence pilot
+    needs: resolve
     runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: read
     env:
-      COLLECTOR_SHA: b4fe1b34e9bcb4b4f3f7269246459998ca855316
+      COLLECTOR_SHA: ${{ needs.resolve.outputs.sha }}
       FIXTURE_RUN_ID: "48561022293"
       FIXTURE_ATTEMPT: "1"
     steps:
@@ -304,11 +360,11 @@ jobs:
           --collect-receipt
           --collect-host-plan
       - name: Verify collected evidence independently
-        run: python -m unittest discover -s checks -p test_run_evidence.py -v
+        run: python -m unittest discover -s _local_root/checks -p test_run_evidence.py -v
       - name: Verify append-only LOG archive on local bare Git repository
         env:
           PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
-        run: python -m unittest discover -s checks -p test_log_archive.py -v
+        run: python -m unittest discover -s _local_root/checks -p test_log_archive.py -v
       - name: Collect restricted public metadata for publication pilot
         env:
           GH_TOKEN: ${{ github.token }}
@@ -323,7 +379,7 @@ jobs:
       - name: Verify restricted projection and remote lease
         env:
           PYTHONPATH: run-evidence-candidate/modules/run-evidence/src
-        run: python -m unittest discover -s checks -p test_log_publication.py -v
+        run: python -m unittest discover -s _local_root/checks -p test_log_publication.py -v
       - name: Retain structured pilot evidence
         if: always()
         uses: actions/upload-artifact@v7
@@ -345,9 +401,10 @@ jobs:
 
   integrated-snapshot:
     name: Independent integrated snapshot acceptance
+    needs: resolve
     runs-on: ubuntu-latest
     env:
-      INTEGRATED_SHA: 911f9a7da7af904d6b3969b19ed422751fec68db
+      INTEGRATED_SHA: ${{ needs.resolve.outputs.sha }}
       INTEGRATED_VERSION: "0.0.0"
     steps:
       - name: Check out acceptance fixture
@@ -393,7 +450,7 @@ jobs:
       - name: Verify installed inventory and actual module discovery
         env:
           PYTHONPATH: copied-reference/modules/ci/src:copied-reference/modules/release/src
-        run: python -m unittest discover -s checks -p test_integrated_snapshot.py -v
+        run: python -m unittest discover -s _local_root/checks -p test_integrated_snapshot.py -v
       - name: Set up Hugo
         uses: peaceiris/actions-hugo@v3
         with:

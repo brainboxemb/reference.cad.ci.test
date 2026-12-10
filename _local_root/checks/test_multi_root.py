@@ -14,20 +14,20 @@ class MultiRootAcceptance(unittest.TestCase):
 
     def test_project_identity(self):
         self.assertEqual(
-            [("cad", "cad", "catalog"), ("lib", "lib", "library"), ("tool", "tool", "tool")],
+            [("cad", "roots/cad", "catalog"), ("lib", "roots/lib", "library"), ("tool", "roots/tool", "tool")],
             [(p.id, str(p.path), p.profile) for p in self.roots.projects])
 
     def test_actual_fixture_changes(self):
-        for name, path in (("lib", "lib/src/fixture_library.py"),
-                           ("cad", "cad/models/box/cbpf/model.py"),
-                           ("tool", "tool/src/fixture_tool.py")):
+        for name, path in (("lib", "roots/lib/src/fixture_library.py"),
+                           ("cad", "roots/cad/models/box/cbpf/model.py"),
+                           ("tool", "roots/tool/src/fixture_tool.py")):
             with self.subTest(project=name):
                 self.assertEqual([name], [p.id for p in self.roots.affected([path])])
 
     def test_shared_change_and_multiple_roots(self):
         self.assertEqual(self.roots.projects, self.roots.affected(["ci.yml"]))
         self.assertEqual(["cad", "tool"], [p.id for p in self.roots.affected(
-            ["cad/build.yml", "tool/ci.yml"])])
+            ["roots/cad/build.yml", "roots/tool/ci.yml"])])
 
     def test_distinct_outputs(self):
         for scope in ("main", "test", "dev", "exp"):
@@ -39,7 +39,7 @@ class MultiRootAcceptance(unittest.TestCase):
         import cad_reference_ci.roots as planner
         self.assertTrue(Path(planner.__file__).resolve().is_relative_to(
             Path("modules/ci/src").resolve()))
-        selection = json.loads(Path(".reference/ci-selection.json").read_text())
+        selection = json.loads(Path("_local_root/ci-selection.json").read_text())
         record = json.loads(Path(".reference/installed.json").read_text())
         self.assertEqual(selection, sorted(row["path"] for row in record["files"]))
         with ZipFile("ci-candidate.zip") as archive:
@@ -50,7 +50,7 @@ class MultiRootAcceptance(unittest.TestCase):
 
     def test_actual_catalog_model_fixture_metadata(self):
         import yaml
-        root = Path("cad/models/box")
+        root = Path("roots/cad/models/box")
         config = yaml.safe_load((root / "ci.yml").read_text())
         self.assertEqual("forge", config["builder"])
         self.assertTrue((root / config["source"]).is_file())

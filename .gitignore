@@ -6,3 +6,13 @@
 /build/
 __pycache__/
 *.pyc
+
+/selected-reference/
+/integrated/
+/copied-reference/
+/copied-site/
+/run-evidence-candidate/
+/integrated-candidate.zip
+/log*/
+/.reference/installed.json
+/modules/

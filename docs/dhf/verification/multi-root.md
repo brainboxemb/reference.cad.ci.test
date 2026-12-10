@@ -4,9 +4,9 @@ Related: [reference issue #7](https://github.com/brainboxemb/reference.cad.ci/is
 
 | Root | Profile | Fixture |
 |---|---|---|
-| lib/ | Library | Small Python API and unit tests |
-| cad/ | Catalog | Existing CBPF Simple Box source and independent expected geometry |
-| tool/ | Tool | Small command-line program and unit test |
+| roots/lib/ | Library | Small Python API and unit tests |
+| roots/cad/ | Catalog | Existing CBPF Simple Box source and independent expected geometry |
+| roots/tool/ | Tool | Small command-line program and unit test |
 
 Root ci.yml owns repository policy and project locations. Common modules and workflows remain at repository root; local ci.yml/build.yml own product paths and selection. Local build.yml selects tasks without enumerating model files.
 
@@ -15,3 +15,5 @@ Independent read-only qualification assembles an unpublished snapshot of the exa
 The CAD source and model-local configuration are copied from [catalog revision c84f7152d39608023019e0d05da7123adce89500](https://github.com/brainboxemb/2026-011-04.cad.cbpf.catalog/tree/c84f7152d39608023019e0d05da7123adce89500/models/simple_box). Only metadata and source presence are checked here; engine execution, tool builds, durable build output and multi-root Hugo/publication remain unqualified. Version 0.0.0 is a non-publication candidate identity, not a release.
 
 Planning evidence pilot: the actual host-check matrix is emitted with producer configuration subset, decision reasons, plan digest, source identity and monotonic planning time. The independent fixture checks the retained full plan and focused/shared selection. Artifact is attempt-named; collector ingestion and general qualification are not yet implemented.
+
+Current branch-based fixture layout: product roots are grouped in `roots/`, independent acceptance code and source selection in `_local_root/`. Every job uses the one resolved reference SHA. The old fixed revisions above are historical pilot evidence, not current configuration. The CAD engine dependency is not validated; no CAD execution claimed.

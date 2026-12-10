@@ -1,11 +1,10 @@
 # CAD CI Reference — Test Repository
 
-Isolated integration and acceptance consumer of [reference.cad.ci](https://github.com/brainboxemb/reference.cad.ci).
+Independent branch-based qualification of [reference.cad.ci](https://github.com/brainboxemb/reference.cad.ci). Default target: DEV. The workflow resolves the selected branch once per run and records the exact SHA. Production consumers use published snapshots, not branch heads.
 
-Status: initial independent read-only fixture. No live merge, cleanup or Pages behavior is accepted.
-
+- [Independent local infrastructure](_local_root/README.md)
+- [Product fixture roots](roots/README.md)
 - [Acceptance plan](docs/dhf/verification/acceptance.md)
 - [Agent instructions](AGENTS.md)
-- [Pinned reference candidate](ci.yml)
 
-This repository is intended for real GitHub lifecycle qualification, separate from the rolling /test/ website scope. It must not publish to the reference or production repositories.
+Read-only candidate acceptance; live merge, cleanup, durable output publication and official release installation are not yet qualified. Never publish to reference or product repositories.
