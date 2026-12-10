@@ -10,6 +10,8 @@ generated:
 dependencies:
   reference:
     repository: brainboxemb/reference.cad.ci
-    revision: f654a9137a42bd1acfae7b829e3942200a8ea8e8
+    revision: 75b5e7ed04e2d9874f6be4bd336791ce31b20788
+    version: 0.0.0
+    status: unpublished-candidate
 roots:
   output: build

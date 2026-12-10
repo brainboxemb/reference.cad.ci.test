@@ -12,18 +12,22 @@ permissions:
 
 jobs:
   policy:
-    name: Independent policy acceptance
+    name: Independent snapshot acceptance
     runs-on: ubuntu-latest
+    env:
+      CANDIDATE_SHA: 75b5e7ed04e2d9874f6be4bd336791ce31b20788
+      CANDIDATE_VERSION: "0.0.0"
+      SNAPSHOT: ${{ runner.temp }}/reference-candidate.zip
     steps:
       - name: Check out acceptance fixture
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Check out exact reference candidate
+      - name: Check out exact unpublished reference candidate
         uses: actions/checkout@v7
         with:
           repository: brainboxemb/reference.cad.ci
-          ref: f654a9137a42bd1acfae7b829e3942200a8ea8e8
+          ref: ${{ env.CANDIDATE_SHA }}
           path: reference
           persist-credentials: false
       - name: Set up Python
@@ -32,9 +36,39 @@ jobs:
           python-version: "3.12"
       - name: Install runtime dependencies
         run: python -m pip install PyYAML==6.0.2
-      - name: Verify configured reference revision
-        run: python -m unittest discover -s checks -v
-      - name: Run independent policy acceptance
+      - name: Verify configured candidate
+        run: python -m unittest discover -s checks -p test_pin.py -v
+      - name: Assemble unpublished snapshot
         env:
-          PYTHONPATH: reference/modules/merge-policy/src:reference/modules/branch-cleanup/src
+          PYTHONPATH: reference/modules/release/src
+        run: >-
+          python -m cad_reference_release assemble
+          --repository reference
+          --source-sha "$CANDIDATE_SHA"
+          --version "$CANDIDATE_VERSION"
+          --selection .reference/selection.json
+          --output "$SNAPSHOT"
+      - name: Copy from snapshot into local checkout
+        env:
+          PYTHONPATH: reference/modules/release/src
+        run: >-
+          python -m cad_reference_release install
+          --archive "$SNAPSHOT"
+          --source-sha "$CANDIDATE_SHA"
+          --version "$CANDIDATE_VERSION"
+          --root .
+          --selection .reference/selection.json
+      - name: Verify exact copied files and repeatability
+        env:
+          PYTHONPATH: modules/release/src
+        run: python -m unittest discover -s checks -p test_installation.py -v
+      - name: Run independent tests against local copies
+        env:
+          PYTHONPATH: modules/merge-policy/src:modules/branch-cleanup/src
         run: python -m unittest discover -s tests -v
+      - name: Retain unpublished acceptance snapshot
+        uses: actions/upload-artifact@v7
+        with:
+          name: reference-candidate
+          path: ${{ runner.temp }}/reference-candidate.zip
+          if-no-files-found: error

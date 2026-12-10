@@ -1,6 +1,6 @@
 # Independent acceptance plan
 
-Reference candidate: [f654a9137a42bd1acfae7b829e3942200a8ea8e8](https://github.com/brainboxemb/reference.cad.ci/tree/f654a9137a42bd1acfae7b829e3942200a8ea8e8). This is a candidate pin, not a released dependency. The initial workflow checks the pin through the committed configuration and runs independent pure policy tests; it does not use a privileged token.
+Reference candidate: [75b5e7ed04e2d9874f6be4bd336791ce31b20788](https://github.com/brainboxemb/reference.cad.ci/tree/75b5e7ed04e2d9874f6be4bd336791ce31b20788), version 0.0.0 (unpublished test identity, not a release). The read-only workflow assembles a snapshot from this exact source, copies the explicit selection into its disposable checkout and executes acceptance tests against the local copies. The candidate checkout is bootstrap assembly input only. After the first release, the normal update workflow must consume the published archive instead.
 
 | Gate | Expected behavior | Initial status |
 |---|---|---|
@@ -15,4 +15,4 @@ Reference candidate: [f654a9137a42bd1acfae7b829e3942200a8ea8e8](https://github.c
 | A09 | Hugo desktop/mobile light/dark, routes, links and failure isolation | NOT VERIFIED |
 | A10 | Performance and release/pin behavior | NOT VERIFIED |
 
-The independent test cases in tests/test_reference_policy.py exercise A01–A03 only. Record exact workflow source and candidate revision with outcomes. No write-capable test is enabled.
+The independent policy tests exercise A01–A03. The snapshot acceptance checks separately verify complete membership, installed version, hashes, byte identity, preservation of tracked local files, and repeated installation. This candidate run is not evidence of live GitHub merge, cleanup, release or update PR behavior. Record exact workflow source and candidate revision with outcomes. No write-capable test is enabled.
