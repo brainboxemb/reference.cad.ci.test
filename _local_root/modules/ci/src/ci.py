@@ -13,7 +13,7 @@ import sys
 import tempfile
 from time import perf_counter
 
-from reference import record
+from reference import record, install_fixture_roots
 
 
 ROOT = Path.cwd()
@@ -36,7 +36,7 @@ def python(*args, **kwargs):
     invoke(sys.executable, *args, **kwargs)
 
 
-def tests(pattern, *, directory="_local_root/checks", **kwargs):
+def tests(pattern, *, directory="_local_root/modules/ci/tests", **kwargs):
     python("-m", "unittest", "discover", "-s", directory, "-p", pattern, "-v", **kwargs)
 
 
@@ -59,18 +59,18 @@ def policy_checks(revision, branch):
             tests("test_pin.py", CANDIDATE_SHA=revision, CANDIDATE_VERSION=VERSION,
                   REFERENCE_BRANCH=branch)
             archive = ROOT / "reference-candidate.zip"
-            snapshot(Path("_local_root/selection.json"), archive, fixture, revision)
+            snapshot(Path("_local_root/modules/ci/data/selection.json"), archive, fixture, revision)
             tests("test_installation.py", cwd=fixture,
                   pythonpath=("modules/release/src",), SNAPSHOT=str(archive),
                   CANDIDATE_SHA=revision, CANDIDATE_VERSION=VERSION)
-            tests("test_reference_policy.py", cwd=fixture, directory="_local_root/tests",
+            tests("test_reference_policy.py", cwd=fixture, directory="_local_root/modules/ci/tests",
                   pythonpath=("modules/merge-policy/src", "modules/branch-cleanup/src"))
         finally:
             invoke("git", "worktree", "remove", "--force", str(fixture))
 
 
 def project_checks(revision):
-    snapshot(Path("_local_root/ci-selection.json"), ROOT / "ci-candidate.zip", ROOT, revision)
+    snapshot(Path("_local_root/modules/ci/data/ci-selection.json"), ROOT / "ci-candidate.zip", ROOT, revision)
     paths = ("modules/ci/src",)
     tests("test_multi_root.py", pythonpath=paths)
     tests("test_catalog_fixture.py", directory="fixtures/cad/test/verification")
@@ -136,18 +136,21 @@ def main():
     observed = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     if observed != os.environ["EXPECTED_SOURCE_SHA"]:
         raise RuntimeError("Acceptance checkout differs from requested source")
+    def scenario_checks():
+        install_fixture_roots(REFERENCE, ("minimal", "lib", "cad", "tool"))
+        tests("test_scenarios.py", directory="fixtures/minimal/test/verification",
+              pythonpath=("fixtures/minimal/root/modules/ci/src",))
+
     stages = [
-        ("reference-selection", lambda: tests("test_reference_selection.py", directory="_local_root/tests")),
+        ("reference-selection", lambda: tests("test_reference_selection.py", directory="_local_root/modules/ci/tests")),
         ("snapshot-installation", lambda: policy_checks(revision, branch)),
         ("multi-root-and-projects", lambda: project_checks(revision)),
-        ("scenario-verification", lambda: tests("test_scenarios.py",
-                                                directory="fixtures/minimal/test/verification",
-                                                pythonpath=("reference/modules/ci/src",))),
+        ("scenario-verification", scenario_checks),
         ("scenario-suite", lambda: python("fixtures/minimal/test/scenario.py", "--scenario", "baseline",
                                           "suite", "--reference", str(REFERENCE), "--branch", branch,
                                           "--output", "scenario-output",
-                                          pythonpath=("reference/modules/ci/src", "_local_root/tools"))),
-        ("run-evidence", lambda: python("_local_root/tools/check_run_evidence.py", COLLECTOR_SHA=revision)),
+                                          pythonpath=("fixtures/minimal/root/modules/ci/src", "_local_root/modules/ci/src"))),
+        ("run-evidence", lambda: python("_local_root/modules/run-evidence/src/check_run_evidence.py", COLLECTOR_SHA=revision)),
         ("integrated-snapshot", lambda: integrated_checks(revision)),
     ]
     results = []

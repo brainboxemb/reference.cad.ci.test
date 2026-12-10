@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
+import tempfile
 
 import yaml
 
@@ -48,6 +50,34 @@ def record(branch, checkout, output):
     return sha
 
 
+def install_fixture_roots(checkout, fixtures):
+    """Assemble once and install exact reference bytes in each consumer root."""
+    checkout = checkout.resolve()
+    revision = subprocess.check_output(
+        ["git", "-C", str(checkout), "rev-parse", "HEAD"], text=True).strip()
+    selection = json.loads((checkout / "distribution/selection.json").read_text())
+    # Consumer configuration belongs to the fixture, not the reference example.
+    selection.pop("ci.yml")
+    env = dict(os.environ, PYTHONPATH=str(checkout / "modules/release/src"))
+    with tempfile.TemporaryDirectory(prefix="fixture-reference-") as tmp:
+        folder = Path(tmp)
+        selected = folder / "selection.json"
+        selected.write_text(json.dumps(selection))
+        archive = folder / "reference.zip"
+        common = ["--source-sha", revision, "--version", "0.0.0", "--selection", str(selected)]
+        subprocess.run([sys.executable, "-m", "cad_reference_release", "assemble",
+                        "--repository", str(checkout), "--output", str(archive), *common],
+                       env=env, check=True)
+        for fixture in fixtures:
+            if fixture not in ("minimal", "lib", "cad", "tool"):
+                raise ValueError("unknown fixture")
+            root = Path("fixtures") / fixture / "root"
+            subprocess.run([sys.executable, "-m", "cad_reference_release", "install",
+                            "--archive", str(archive), "--root", str(root), *common],
+                           env=env, check=True)
+    return revision
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -59,7 +89,13 @@ def main():
     observed.add_argument("--checkout", type=Path, required=True)
     observed.add_argument("--output", type=Path, required=True)
     observed.add_argument("--github-output", type=Path, required=True)
+    install = sub.add_parser("install-fixtures")
+    install.add_argument("--checkout", type=Path, required=True)
+    install.add_argument("--fixture", action="append", required=True)
     args = parser.parse_args()
+    if args.command == "install-fixtures":
+        install_fixture_roots(args.checkout, args.fixture)
+        return
     if args.command == "target":
         value = "branch=" + branch_target(read_config(), args.requested)
     else:

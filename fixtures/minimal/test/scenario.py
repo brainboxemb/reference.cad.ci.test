@@ -37,6 +37,8 @@ def verify(root, scenario, plan_path, result_dir):
     sha = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
     if plan["source_sha"] != sha or plan["project"] != "minimal" or plan["id"] != scenario:
         raise AssertionError("incorrect Job identity")
+    if plan["owner"] != {"root": ".", "source": "src", "tests": "tests"}:
+        raise AssertionError("Job did not use standalone consumer paths")
     core = {k: v for k, v in plan.items() if k != "plan_sha256"}
     digest = hashlib.sha256(json.dumps(core, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     if plan["plan_sha256"] != digest:
@@ -75,11 +77,18 @@ def suite(root, output, reference, branch, selection):
     from reference import record
 
     root = root.resolve()
+    consumer = root / "fixtures/minimal/root"
+    import cad_reference_ci.jobs as installed
+    if not Path(installed.__file__).resolve().is_relative_to(consumer / "modules/ci/src"):
+        raise RuntimeError("Scenario must execute the installed consumer copy")
     start = perf_counter()
     if output.exists():
         raise ValueError("suite output already exists")
     output.mkdir(parents=True)
     reference_sha = record(branch, reference, output / "reference-target.json")
+    state = json.loads((consumer / ".reference/installed.json").read_text())
+    if state["source_sha"] != reference_sha:
+        raise RuntimeError("installed consumer reference revision differs")
     names = ("success", "failure", "skipped", "parallel") if selection == "baseline" else (selection,)
     summary = []
     for name in names:
@@ -87,11 +96,11 @@ def suite(root, output, reference, branch, selection):
         folder = output / name
         folder.mkdir()
         t = perf_counter()
-        job = resolve(root, "minimal", name, data["job"]["tasks"],
+        job = resolve(consumer, "minimal", name, data["job"]["tasks"],
                       scheduler="local-parallel" if name == "parallel" else "local")
         write_new(folder / "job.json", job)
         plan_seconds = perf_counter() - t
-        result = execute_job(root, job, folder / "results")
+        result = execute_job(consumer, job, folder / "results")
         if name == "cancel":
             # A normal completion is not a successful cancellation test.
             raise AssertionError("cancel scenario completed without cancellation")

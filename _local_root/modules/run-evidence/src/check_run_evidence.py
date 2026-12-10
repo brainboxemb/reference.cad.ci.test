@@ -54,12 +54,12 @@ def main():
     for pattern in ("test_run_evidence.py", "test_log_archive.py",
                     "test_log_publication.py", "test_scoped_log.py", "test_log_health.py",
                     "test_phase_report.py"):
-        invoke("unittest", "discover", "-s", "_local_root/checks", "-p", pattern, "-v")
+        invoke("unittest", "discover", "-s", "_local_root/modules/run-evidence/tests", "-p", pattern, "-v")
     invoke("unittest", "discover", "-s", "fixtures/minimal/test/verification",
            "-p", "test_scenario_evidence.py", "-v")
     invoke("unittest", "discover", "-s", "fixtures/minimal/test/verification",
            "-p", "test_completed_scenario_log.py", "-v")
-    invoke("unittest", "discover", "-s", "_local_root/tests", "-p", "test_*workflow.py", "-v")
+    invoke("unittest", "discover", "-s", "_local_root/modules/ci/tests", "-p", "test_*workflow.py", "-v")
 
 
 if __name__ == "__main__":
