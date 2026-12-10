@@ -80,7 +80,7 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       count: ${{ steps.plan.outputs.count }}
     env:
-      PLANNER_SHA: bf4f50f9e3b4f68fa1abac34118f9c4cb254502e
+      PLANNER_SHA: 98acb2e7ba07c9ee312e6fb51c2b6afb3e1d9a93
       PLANNER_VERSION: "0.0.0"
       PLANNER_ARCHIVE: ci-candidate.zip
     steps:
@@ -137,7 +137,21 @@ jobs:
         id: plan
         env:
           PYTHONPATH: modules/ci/src
-        run: python -m cad_reference_ci.project_checks plan --github-output "$GITHUB_OUTPUT"
+        run: >-
+          python -m cad_reference_ci.project_checks plan
+          --github-output "$GITHUB_OUTPUT"
+          --evidence log-producer/host-plan.json
+      - name: Verify actual host plan and selection reasons
+        env:
+          PYTHONPATH: modules/ci/src
+        run: python -m unittest discover -s checks -p test_host_plan.py -v
+      - name: Retain host planning evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: host-plan-${{ github.run_id }}-${{ github.run_attempt }}-multi-root
+          path: log-producer/host-plan.json
+          if-no-files-found: warn
       - name: Retain the exact CI candidate
         uses: actions/upload-artifact@v7
         with:
@@ -154,7 +168,7 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.multi-root.outputs.matrix) }}
     env:
-      PLANNER_SHA: bf4f50f9e3b4f68fa1abac34118f9c4cb254502e
+      PLANNER_SHA: 98acb2e7ba07c9ee312e6fb51c2b6afb3e1d9a93
       PLANNER_VERSION: "0.0.0"
       PROJECT_ID: ${{ matrix.project }}
       EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
