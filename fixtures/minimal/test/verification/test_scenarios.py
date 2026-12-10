@@ -35,6 +35,13 @@ class ScenarioTests(unittest.TestCase):
                 self.assertEqual(data["expected"]["conclusion"], result["conclusion"])
                 scenario.verify(ROOT, name, plan, out / "results")
 
+    def test_no_task_registry(self):
+        self.assertFalse((CONSUMER / "tasks.yml").exists())
+        data = scenario.load(ROOT, "success")
+        job = resolve(CONSUMER, "minimal", "registry_free", data["job"]["tasks"])
+        self.assertEqual({"ci.yml", "build.yml"}, set(job["configuration"]))
+        self.assertEqual("test_consumer.py", job["tasks"][0]["test"])
+
     def test_identical_job_can_succeed_or_fail_only_by_mocked_root_input(self):
         success = scenario.load(ROOT, "success")
         failure = scenario.load(ROOT, "failure")
@@ -57,7 +64,7 @@ class ScenarioTests(unittest.TestCase):
         job = resolve(CONSUMER, "minimal", "cancel", data["job"]["tasks"])
         self.assertEqual("test_consumer.py", job["tasks"][0]["test"])
         self.assertEqual("cancelled", data["expected"]["conclusion"])
-        self.assertEqual(90, data["root"]["behaviour"]["test"]["delay_seconds"])
+        self.assertEqual(90, data["root"]["behaviour"]["consumer"]["delay_seconds"])
 
     def test_installed_reference_in_each_consumer_root(self):
         self.assertTrue(Path(jobs.__file__).resolve().is_relative_to(

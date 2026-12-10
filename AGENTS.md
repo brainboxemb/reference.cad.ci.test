@@ -15,3 +15,6 @@ Use PR Checks, CI Build, Test Plan, Test Results, Test Report, Unit Tests, Integ
 
 ## CI performance baseline
 Keep short related tests and scenarios on one runner, with one environment setup. Do not allocate runners to individual tasks, plans, verification or scenarios without a measured reason or actual isolation/platform requirement. Measure the minimal baseline first, including startup overhead versus execution. Keep execution logic in owned software. Workflow YAML declares triggers, permissions, environment and concise tool entrypoints; no inline Python or shell programs. Keep LOG and output publication independent. Do not claim workflow duration as actual task time.
+
+## Scenario ownership
+Scenarios own the Job request, mocked consumer input and independent expected outcomes. Keep root behavior outside the reference implementation and _local_root infrastructure. No consumer tasks.yml or replacement task registry: the existing Python test action selects normal owner-local unittest files by name.

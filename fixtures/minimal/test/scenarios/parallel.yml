@@ -4,12 +4,12 @@ job:
   action: test
   scheduler: local-parallel
   tasks:
-    - {id: pass_a, task: test, selected: true}
+    - {id: pass_a, task: consumer, selected: true}
     - {id: fail_b, task: secondary, selected: true}
-    - {id: pass_c, task: test, selected: true}
+    - {id: pass_c, task: consumer, selected: true}
 root:
   behaviour:
-    test: {exit_code: 0, delay_seconds: 0}
+    consumer: {exit_code: 0, delay_seconds: 0}
     secondary: {exit_code: 1, delay_seconds: 0}
 expected:
   conclusion: failure

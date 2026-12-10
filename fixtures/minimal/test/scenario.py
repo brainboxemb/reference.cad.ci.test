@@ -27,7 +27,7 @@ def load(root, scenario):
     tasks = job["tasks"]
     if (not isinstance(tasks, list) or not tasks
             or any(not isinstance(t, dict) or set(t) != {"id", "task", "selected"}
-                   or t["task"] not in ("test", "secondary") or type(t["selected"]) is not bool
+                   or t["task"] not in ("consumer", "secondary") or type(t["selected"]) is not bool
                    or not isinstance(t["id"], str) for t in tasks)
             or len({t["id"] for t in tasks}) != len(tasks)):
         raise ValueError("invalid scenario task request")
@@ -84,6 +84,8 @@ def verify(root, scenario, plan_path, result_dir):
         raise AssertionError("Job did not use standalone consumer paths")
     if plan["execution"]["scheduler"] != data["job"]["scheduler"]:
         raise AssertionError("incorrect Job scheduler")
+    if set(plan["configuration"]) != {"ci.yml", "build.yml"}:
+        raise AssertionError("unexpected consumer configuration dependency")
     core = {k: v for k, v in plan.items() if k != "plan_sha256"}
     digest = hashlib.sha256(json.dumps(core, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     if plan["plan_sha256"] != digest:

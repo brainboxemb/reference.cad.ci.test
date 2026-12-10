@@ -1,4 +1,0 @@
-schema: 1
-tasks:
-  test: {test: test_consumer.py}
-  secondary: {test: test_secondary.py}

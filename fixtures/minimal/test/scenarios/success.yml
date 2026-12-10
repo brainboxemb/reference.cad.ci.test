@@ -4,10 +4,10 @@ job:
   action: test
   scheduler: local
   tasks:
-    - {id: check, task: test, selected: true}
+    - {id: check, task: consumer, selected: true}
 root:
   behaviour:
-    test: {exit_code: 0, delay_seconds: 0}
+    consumer: {exit_code: 0, delay_seconds: 0}
 expected:
   conclusion: success
   tasks:

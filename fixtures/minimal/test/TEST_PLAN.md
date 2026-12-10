@@ -18,7 +18,7 @@ Every Scenario supplies three independent sections:
 - `root.behaviour`: input to the consumer's mocked operations, including the requested process outcome (0 or 1) and bounded delay (0–90 seconds).
 - `expected`: the outcomes to verify, never passed to the consumer or used to choose its behavior.
 
-The first supported action is `test`, using the actual installed CI Job implementation. Both success and failure use exactly the same Job request and root test code. The external test supplies root behavior through a scoped process environment variable. The root owns the mock and does not import the external test. The reference runner starts real test subprocesses and observes their actual exit status. The existing tasks.yml only maps operation names to test files; it does not prescribe behavior. Build, publication and timeout behavior are not implemented by this slice.
+The first supported action is `test`, using the actual installed CI Job implementation. Both success and failure use exactly the same Job request and root test code. The external test supplies root behavior through a scoped process environment variable. The root owns the mock and does not import the external test. The reference runner starts real test subprocesses and observes their actual exit status. The Scenario selects existing unittest files by name: `consumer` selects `tests/test_consumer.py`, `secondary` selects `tests/test_secondary.py`. The reference resolves these directly; no tasks.yml or replacement registry exists. Verify the absent registry and the exact local ci.yml/build.yml configuration hashes. Build, publication and timeout behavior are not implemented by this slice.
 
 ## Test cases
 
