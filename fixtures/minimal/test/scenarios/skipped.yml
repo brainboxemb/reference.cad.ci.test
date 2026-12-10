@@ -1,0 +1,11 @@
+schema: 1
+id: skipped
+job:
+  tasks:
+    - {id: pass, task: success, selected: true}
+    - {id: omit, task: failure, selected: false}
+expected:
+  conclusion: success
+  tasks:
+    pass: success
+    omit: skipped

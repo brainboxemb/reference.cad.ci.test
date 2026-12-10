@@ -17,3 +17,7 @@ Actual plan ingestion: collect 48569491099/1 with original event artifact and ac
 Local archive acceptance: append the four previously collected historical records into an isolated bare Git repository, verify each byte, canonical index entries, four commits and exact repeat no-ops. Only the local log ref may exist. No remote publication. Collector 66bc7dd280fd75ddd23ba42d686286470b94b394.
 
 Restricted publication pilot: collect actual GitHub run metadata without producer-controlled text or raw log bytes, verify projection and remote lease append/no-op using a disposable bare remote. The repository's permanent log ref is initialized separately with an empty index; no test job pushes to GitHub. Default-branch completion workflow is proposed separately in PR #6. Collector b4fe1b34e9bcb4b4f3f7269246459998ca855316.
+
+## Historical PR association after integration
+
+CI Build 48586243567 exposed removal of the run-linked PR association after PR #4 was merged. The run IDs, attempt numbers, times, outcomes and original producer receipts remain fixed. Current GitHub association is diagnostic and may disappear; the collector then correctly uses pr_unknown. The independent tests obtain the current association separately from GitHub and assert the corresponding display name and null/non-null diagnostic fields. Original receipt assertions remain unchanged. No reference implementation or evidence schema change.

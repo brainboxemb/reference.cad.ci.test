@@ -3,7 +3,7 @@
 Independent branch-based qualification of [reference.cad.ci](https://github.com/brainboxemb/reference.cad.ci). Default reference target: MAIN. The workflow resolves the selected branch once per run and records the exact SHA. Production consumers use published snapshots, not branch heads.
 
 - [Independent local infrastructure](_local_root/README.md)
-- [Product fixture roots](roots/README.md)
+- [Acceptance fixtures](fixtures/README.md)
 - [Acceptance plan](docs/dhf/verification/acceptance.md)
 - [Agent instructions](AGENTS.md)
 

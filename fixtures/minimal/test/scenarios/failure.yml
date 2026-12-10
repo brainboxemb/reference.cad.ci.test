@@ -1,0 +1,9 @@
+schema: 1
+id: failure
+job:
+  tasks:
+    - {id: fail, task: failure, selected: true}
+expected:
+  conclusion: failure
+  tasks:
+    fail: failure
