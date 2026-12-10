@@ -41,6 +41,8 @@ def main():
         invoke("unittest", "discover", "-s", "_local_root/checks", "-p", pattern, "-v")
     invoke("unittest", "discover", "-s", "fixtures/minimal/test/verification",
            "-p", "test_scenario_evidence.py", "-v")
+    invoke("unittest", "discover", "-s", "fixtures/minimal/test/verification",
+           "-p", "test_completed_scenario_log.py", "-v")
     invoke("unittest", "discover", "-s", "_local_root/tests", "-p", "test_*workflow.py", "-v")
 
 
