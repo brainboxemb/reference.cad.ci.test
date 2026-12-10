@@ -26,3 +26,7 @@ The owner selected DEV as default and arbitrary explicit reference branches for 
 Owner decision 2026-12-10: both reference repositories use issue-to-main PR development. The normal reference selection is main. During initial MAIN initialization only, this PR qualifies the reference PR #14 branch explicitly; remove the temporary PR override after reference MAIN is integrated, then qualify the default main selection before merging this test PR. The integrated consumer branch policy remains unchanged. Historical DEV evidence remains valid for its exact revision.
 
 Requalify the exact test candidate after PR retargeting. Reference branch resolution and all dependent acceptance checks must run on the new candidate; prior DEV-based results do not authorize a changed MAIN candidate.
+
+## Engineering terminology
+
+PR Checks and CI Build identify execution types. Unit Tests, Integration Tests and Verification identify the tests being performed. Use Test Plan, Test Results and Test Report for records. Preserve historical run and artifact identities; CI remains the stable workflow identifier.
