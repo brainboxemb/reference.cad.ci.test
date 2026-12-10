@@ -32,3 +32,7 @@ Requalify the exact test candidate after PR retargeting. Reference branch resolu
 PR Checks and CI Build identify execution types. Unit Tests, Integration Tests and Verification identify the tests being performed. Use Test Plan, Test Results and Test Report for records. Preserve historical run and artifact identities; CI remains the stable workflow identifier.
 
 Reference MAIN integration completed: reference PR #14 merged to 5ed98abb6ad9e60608e4530b4168f2c8f0174c53 after successful PR Checks 48585300615 and Integration Tests 48585374620. The temporary initial branch override is removed. Default MAIN acceptance is required before this test PR merges.
+
+## Single-runner performance baseline
+
+Scope: consolidate the regular CI of the independent acceptance repository on the existing issue #9 candidate. Retain all snapshot, policy, host-plan, per-project, historical evidence and integrated site checks. Use one reference checkout, one Python setup, one runner, no intra-run artifact downloads, and a local software entrypoint. Separate snapshot selections still require isolated consumer roots; use a local disposable worktree, not a second runner. Preserve artifact names and historical run fixtures. Measure the exact candidate workflow wall time and software stage durations; do not activate durable LOG writes or change consumer CI as part of this work. Acceptance requires successful PR Checks and comparison with the previous exact candidate run (48599726365).

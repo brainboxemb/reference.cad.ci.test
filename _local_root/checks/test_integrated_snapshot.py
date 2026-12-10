@@ -15,7 +15,7 @@ class IntegratedSnapshotTests(unittest.TestCase):
         manifest = verify(Path("integrated-candidate.zip"),
                           version=os.environ["INTEGRATED_VERSION"],
                           source_sha=os.environ["INTEGRATED_SHA"])
-        selected = json.loads(Path("integrated/distribution/selection.json").read_text())
+        selected = json.loads(Path("reference/distribution/selection.json").read_text())
         self.assertEqual(set(selected), {r["path"] for r in manifest["files"]})
         self.assertGreaterEqual(len(selected), 1)
         for row in manifest["files"]:
@@ -34,13 +34,13 @@ class IntegratedSnapshotTests(unittest.TestCase):
         self.assertTrue(Path("copied-reference/.github/workflows/merge-policy.yml").is_file())
 
     def test_local_root_excluded_and_consumer_workflows_are_relocated(self):
-        selection = json.loads(Path("integrated/distribution/selection.json").read_text())
+        selection = json.loads(Path("reference/distribution/selection.json").read_text())
         self.assertFalse(Path("copied-reference/_local_root").exists())
         self.assertFalse(Path("copied-reference/workflows").exists())
         for name in ("ci.yml", "pages.yml", "merge-policy.yml"):
             target = ".github/workflows/" + name
             self.assertEqual("workflows/" + name, selection[target])
-            source = (Path("integrated") / selection[target]).read_bytes()
+            source = (Path("reference") / selection[target]).read_bytes()
             expected, marked = stamp(target, source, os.environ["INTEGRATED_VERSION"])
             self.assertTrue(marked)
             self.assertEqual(expected, (Path("copied-reference") / target).read_bytes())
@@ -48,4 +48,4 @@ class IntegratedSnapshotTests(unittest.TestCase):
                       Path("copied-reference/.github/workflows/ci.yml").read_bytes())
         self.assertNotIn(b"_local_root", Path("copied-reference/.github/workflows/ci.yml").read_bytes())
         self.assertIn(b"_local_root/tools/ci.py",
-                      Path("integrated/.github/workflows/ci.yml").read_bytes())
+                      Path("reference/.github/workflows/ci.yml").read_bytes())

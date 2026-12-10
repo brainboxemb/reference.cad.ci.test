@@ -12,7 +12,7 @@ import sys
 def main():
     root = Path.cwd()
     env = dict(os.environ)
-    env["PYTHONPATH"] = str(root / "run-evidence-candidate/modules/run-evidence/src")
+    env["PYTHONPATH"] = str(root / "reference/modules/run-evidence/src")
     repository = env["GITHUB_REPOSITORY"]
     revision = env["COLLECTOR_SHA"]
 
