@@ -14,7 +14,7 @@ jobs:
     name: Collect completed workflow attempt (read-only)
     runs-on: ubuntu-latest
     env:
-      COLLECTOR_SHA: 362ebcf9089845fe26850acb0b021ce165823cfb
+      COLLECTOR_SHA: 0053545d9536c62bce3da9fa986749ededc67331
       TARGET_RUN_ID: ${{ github.event.workflow_run.id }}
       TARGET_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
     steps:
