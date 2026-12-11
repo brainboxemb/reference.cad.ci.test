@@ -20,7 +20,7 @@ python fixtures/lib/test/hosted/prepare.py --reference-sha <reference SHA> --out
 
 Record the generated file inventory and the source/verification SHA. Inspect the complete tree before applying it as a new fast-forward commit on the existing EXP ref; never force-push. A successful preparation does not authorize a push or establish hosted acceptance. The maintained template contains the pins of the original evidence; they are not permanent dependencies after preparation. Cancellation is a separate trial using the same baseline.
 
-The routine Scenario suite verifies preparation on a disposable Git repository, including exact committed bytes, deterministic pin replacement, rejection of dirty fixture inputs, existing/inside output and invalid reference SHA. It never pushes to EXP.
+The routine Scenario suite verifies preparation on a disposable Git repository, including exact committed bytes, deterministic pin replacement, rejection of dirty fixture inputs, existing/inside output and invalid reference SHA. It never pushes to EXP. A separate preparation check runs the same CLI on the actual independent acceptance checkout before fixture installation and records the Git blob identities of the prepared tree. The controlled hosted verification compares the complete committed consumer inventory, exact product bytes (or the permitted intentional failure), empty shared-module marker and exact workflow bytes with both pins replaced. This permits an independent comparison of the prepared tree with the actual EXP commit. The ordinary Scenario suite remains read-only.
 
 ## Cases
 
