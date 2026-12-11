@@ -166,6 +166,7 @@ Use the installed top-level `run_consumer` entrypoint on the same real aggregate
 | Focused failing library source | Real unittest exit failure, failed receipt and aggregate failure. |
 | Focused module-test change | Execute only that actual module's tests, with module source and checkout root. |
 | Ready PR with branch-bound build-only request | All required modules and both host checks execute; no reselect from build.yml. Mock only process/setup boundaries to verify exact call order and owner paths. |
+| Process watchdog | Plan binds 180 s setup and 120 s check limits; reject altered limits even with recomputed digest. Mock timeout at existing process boundary, verify null exit code, PROCESS_TIMEOUT, failure and independent continuation; setup timeout blocks only dependent owners. Source Unit Test uses a short real subprocess timeout. These are fixture limits, not product budgets. |
 | Module test fails or process cannot start | Record actual failure; later independent modules and host checks attempted. |
 | Shared dependency setup fails | Only branch-cleanup and CI (declared PyYAML dependency) blocked; merge-policy, release, run-evidence and both host checks attempted; aggregate failure. |
 | Empty verified comparison | No setup/process calls, all exclusions retained, selected count zero. |

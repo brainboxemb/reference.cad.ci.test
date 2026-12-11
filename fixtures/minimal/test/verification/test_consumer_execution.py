@@ -56,16 +56,16 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
                 output = self.output.parent / f"{event_name}-{branch}"
                 original = runner.execute_python_tests
 
-                def execute(source, tests, *, cwd):
-                    if cwd != self.root:
-                        original(source, tests, cwd=cwd)
+                def execute(source, tests, *, cwd, timeout):
+                    if cwd != self.root and branch == "dev":
+                        original(source, tests, cwd=cwd, timeout=timeout)
 
                 with patch.object(runner, "install_dependencies", autospec=True) as setup, \
                         patch.object(runner, "execute_python_tests", autospec=True,
                                      side_effect=execute) as run:
                     result = ci.run_consumer(self.root, plan, event_name, event,
                                              output=output, **inputs)
-                setup.assert_called_once_with(("PyYAML==6.0.2",))
+                setup.assert_called_once_with(("PyYAML==6.0.2",), timeout=180)
                 self.assertEqual(self._expected_calls(), [
                     (call.args[0], call.args[1], call.kwargs["cwd"])
                     for call in run.call_args_list])
@@ -170,7 +170,7 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
                 patch.object(runner, "execute_python_tests", autospec=True,
                              side_effect=responses) as run:
             result = self._run(plan, event)
-        setup.assert_called_once_with(("PyYAML==6.0.2",))
+        setup.assert_called_once_with(("PyYAML==6.0.2",), timeout=180)
         self.assertEqual(self._expected_calls(), [
             (call.args[0], call.args[1], call.kwargs["cwd"])
             for call in run.call_args_list])
@@ -193,7 +193,7 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
                           side_effect=subprocess.CalledProcessError(5, ["pip"])) as setup, \
                 patch.object(runner, "execute_python_tests", autospec=True) as run:
             result = self._run(plan, event)
-        setup.assert_called_once_with(("PyYAML==6.0.2",))
+        setup.assert_called_once_with(("PyYAML==6.0.2",), timeout=180)
         self.assertEqual(self._expected_calls()[2:], [
             (call.args[0], call.args[1], call.kwargs["cwd"])
             for call in run.call_args_list])
@@ -210,6 +210,45 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
             self.assertEqual("success", rows[f"project:{project}:host-tests"]["status"])
         self.assertEqual(result, self._verify_completed(plan, event))
 
+    def test_process_watchdog_records_timeout_and_continues_independent_work(self):
+        event = self._pr(draft=False)
+        plan = self._plan(event)
+        self.assertEqual({"setup_seconds": 180, "check_seconds": 120},
+                         plan["execution"]["timeouts"])
+        with patch.object(runner, "install_dependencies", autospec=True) as setup, \
+                patch.object(runner, "execute_python_tests", autospec=True,
+                             side_effect=[None, subprocess.TimeoutExpired(["python"], 120),
+                                          None, None, None, None, None]) as run:
+            result = self._run(plan, event)
+        setup.assert_called_once_with(("PyYAML==6.0.2",), timeout=180)
+        self.assertEqual(7, run.call_count)
+        self.assertTrue(all(call.kwargs["timeout"] == 120 for call in run.call_args_list))
+        rows = self._verify_results(plan, result, "failure")
+        timed_out = rows["module:ci"]
+        self.assertEqual(("failure", None, "PROCESS_TIMEOUT"),
+                         (timed_out["status"], timed_out["exit_code"], timed_out["result_reason"]))
+        self.assertEqual("success", rows["project:tool:host-tests"]["status"])
+        self.assertEqual(result, self._verify_completed(plan, event))
+
+    def test_setup_watchdog_blocks_only_dependent_owners(self):
+        event = self._pr(draft=False)
+        plan = self._plan(event)
+        with patch.object(runner, "install_dependencies", autospec=True,
+                          side_effect=subprocess.TimeoutExpired(["pip"], 180)) as setup, \
+                patch.object(runner, "execute_python_tests", autospec=True) as run:
+            result = self._run(plan, event)
+        setup.assert_called_once_with(("PyYAML==6.0.2",), timeout=180)
+        self.assertEqual(5, run.call_count)
+        rows = self._verify_results(plan, result, "failure")
+        outcome = self._read("setup.json")
+        self.assertEqual(("failure", None, "PROCESS_TIMEOUT"),
+                         (outcome["status"], outcome["exit_code"], outcome["result_reason"]))
+        for name in ("branch-cleanup", "ci"):
+            self.assertEqual("blocked", rows[f"module:{name}"]["status"])
+        self.assertEqual("success", rows["module:release"]["status"])
+        self.assertEqual("success", rows["project:lib:host-tests"]["status"])
+        self.assertEqual(result, self._verify_completed(plan, event))
+
     def test_focused_dependency_owner_sets_up_once_and_blocks_on_failure(self):
         path = "modules/ci/tests/test_ci.py"
         content = (self.root / path).read_text(encoding="utf-8")
@@ -223,7 +262,7 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
                           side_effect=subprocess.CalledProcessError(5, ["pip"])) as setup, \
                 patch.object(runner, "execute_python_tests", autospec=True) as run:
             result = self._run(plan, event)
-        setup.assert_called_once_with(("PyYAML==6.0.2",))
+        setup.assert_called_once_with(("PyYAML==6.0.2",), timeout=180)
         run.assert_not_called()
         rows = self._verify_results(plan, result, "failure")
         self.assertEqual("blocked", rows["module:ci"]["status"])
@@ -280,10 +319,11 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
                 patch.object(runner, "execute_python_tests", autospec=True) as run:
             result = self._run(plan, event)
         resolve.assert_called_once()
-        setup.assert_called_once_with(tuple(plan["execution"]["dependencies"]))
+        setup.assert_called_once_with(tuple(plan["execution"]["dependencies"]), timeout=180)
         self.assertEqual(self._expected_calls(), [
             (call.args[0], call.args[1], call.kwargs["cwd"])
             for call in run.call_args_list])
+        self.assertTrue(all(call.kwargs["timeout"] == 120 for call in run.call_args_list))
         self._verify_results(plan, result, "success")
 
     def test_runtime_mismatch_rejects_before_setup_and_during_execution(self):

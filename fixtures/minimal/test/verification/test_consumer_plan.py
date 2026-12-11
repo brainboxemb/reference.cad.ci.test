@@ -203,18 +203,22 @@ class ConsumerPlanAcceptance(ConsumerFixture, unittest.TestCase):
                    "platform": sys.platform, "machine": platform.machine()}
         draft = self._plan(self._pr())
         self.assertEqual({"scheduler": "local", "fail_fast": False,
-                          "runtime": runtime, "dependencies": [], "checks": [lib]}, draft["execution"])
+                          "runtime": runtime, "timeouts": {"setup_seconds": 180, "check_seconds": 120},
+                          "dependencies": [], "checks": [lib]}, draft["execution"])
         ready = self._plan(self._pr(draft=False))
         self.assertEqual({"scheduler": "local", "fail_fast": False,
-                          "runtime": runtime, "dependencies": ["PyYAML==6.0.2"],
+                          "runtime": runtime, "timeouts": {"setup_seconds": 180, "check_seconds": 120},
+                          "dependencies": ["PyYAML==6.0.2"],
                           "checks": modules + [lib, tool]}, ready["execution"])
         focused = self._variant(["modules/release/tests/test_snapshot.py"])
         self.assertEqual({"scheduler": "local", "fail_fast": False,
-                          "runtime": runtime, "dependencies": [], "checks": [modules[3]]},
+                          "runtime": runtime, "timeouts": {"setup_seconds": 180, "check_seconds": 120},
+                          "dependencies": [], "checks": [modules[3]]},
                          focused["execution"])
         empty, _ = self._policy_candidate({}, draft=True, start=self.base)
         self.assertEqual({"scheduler": "local", "fail_fast": False,
-                          "runtime": runtime, "dependencies": [], "checks": []}, empty["execution"])
+                          "runtime": runtime, "timeouts": {"setup_seconds": 180, "check_seconds": 120},
+                          "dependencies": [], "checks": []}, empty["execution"])
 
     def test_malformed_dependency_request_rejects_planning(self):
         path = "modules/release/pyproject.toml"
@@ -229,7 +233,7 @@ class ConsumerPlanAcceptance(ConsumerFixture, unittest.TestCase):
         event = self._pr(draft=False)
         plan = self._plan(event)
         for field in ("cwd", "source", "tests", "dependencies", "requires",
-                      "scheduler", "fail_fast", "runtime", "order"):
+                      "scheduler", "fail_fast", "runtime", "timeouts", "order"):
             with self.subTest(field=field):
                 altered = copy.deepcopy(plan)
                 execution = altered["execution"]
@@ -241,6 +245,8 @@ class ConsumerPlanAcceptance(ConsumerFixture, unittest.TestCase):
                     execution[field] = []
                 elif field == "runtime":
                     execution[field]["python_version"] = "0.0.0"
+                elif field == "timeouts":
+                    execution[field]["check_seconds"] = 1
                 elif field == "scheduler":
                     execution[field] = "local-parallel"
                 elif field == "fail_fast":
