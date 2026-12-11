@@ -309,6 +309,10 @@
       "manifest_sha256": "f2c26f8804452519d6685d4cdf808a9fadc45edbfa370b35e356a52db773b361",
       "path": "_local_root/runs/20261211T115938Z_0013s_exp_ci_48778169389_a1"
     },
+    "1491288517/48778204137/1": {
+      "manifest_sha256": "d9cedc600ae27944b03802d712bf9e642e8deb10da74c1919c6d0ddd67f4e968",
+      "path": "_local_root/runs/20261211T115952Z_0081s_pr_34_ci_48778204137_a1"
+    },
     "1491288517/48778278480/1": {
       "manifest_sha256": "a604710d31873e6a823c1ed927a36690adbaa3f2586ed7c6be51e0eba9014ef0",
       "path": "_local_root/runs/20261211T120018Z_0025s_exp_ci_48778278480_a1"
