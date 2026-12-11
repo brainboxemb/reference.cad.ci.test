@@ -13,7 +13,7 @@ from unittest.mock import patch
 from cad_reference_ci import ci, runner
 from cad_reference_ci.roots import ConfigError
 
-from consumer_fixture import ConsumerFixture, LIB_PATH, MODULES, PR_REF, REPOSITORY_ID
+from consumer_fixture import CONSUMER, ConsumerFixture, LIB_PATH, MODULES, PR_REF, REPOSITORY_ID
 
 
 class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
@@ -267,6 +267,92 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
         self.assertEqual("failure", rows["project:lib:host-tests"]["status"])
         self.assertNotEqual(0, rows["project:lib:host-tests"]["exit_code"])
 
+    def test_separate_cli_handoff_uses_trusted_imports_and_real_retained_plan(self):
+        self._git("checkout", "--detach", self.base)
+        sentinel = self.output.parent / "candidate-imported.txt"
+        shadow = (
+            "import os\n"
+            "from pathlib import Path\n"
+            "Path(os.environ['SHADOW_SENTINEL']).write_text('candidate imported')\n"
+            "raise RuntimeError('candidate shadow import')\n"
+        )
+        for name in ("cad_reference_ci/__init__.py", "cad_model_merge_policy/__init__.py",
+                     "yaml.py", "sitecustomize.py"):
+            target = self.root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(shadow, encoding="utf-8")
+        base = self._commit("candidate root contains shadow imports")
+        with (self.root / LIB_PATH).open("a", encoding="utf-8") as stream:
+            stream.write("\n# candidate library change\n")
+        head = self._commit("focused library change")
+        self._git("checkout", "--detach", base)
+        self._git("merge", "--no-ff", "--no-edit", head)
+        self.policy_event_sha = self._git("rev-parse", "HEAD")
+        self._git("checkout", "--detach", head)
+        event = self._pr()
+        event["pull_request"]["base"]["sha"] = base
+        event["pull_request"]["head"]["sha"] = head
+        env = self._trusted_env(event, SHADOW_SENTINEL=str(sentinel))
+        request = self.output.parent / "plan.json"
+
+        completed = self._trusted_cli(env, "--plan-consumer", "--output", str(request))
+        self.assertEqual(0, completed.returncode, completed.stderr)
+        self.assertEqual("", completed.stdout)
+        self.assertEqual("", completed.stderr)
+        raw = request.read_bytes()
+        plan = json.loads(raw)
+        expected = ci.plan_consumer(
+            self.root, "pull_request", event, event_sha=self.policy_event_sha,
+            repository_id=REPOSITORY_ID, source_ref=PR_REF)
+        self.assertEqual(expected, plan)
+        self.assertEqual([LIB_PATH], plan["source"]["changed_paths"])
+        self.assertFalse(sentinel.exists())
+
+        reviewed = self._trusted_cli(env, "--review-consumer-policy", "--request", str(request))
+        self.assertEqual(0, reviewed.returncode, reviewed.stderr)
+        self.assertTrue(json.loads(reviewed.stdout)["unchanged"])
+        self.assertEqual("", reviewed.stderr)
+        self.assertFalse(sentinel.exists())
+
+        executed = self._trusted_cli(env, "--run-consumer", "--request", str(request),
+                                     "--output", str(self.output))
+        self.assertEqual(0, executed.returncode, executed.stderr)
+        rows = self._verify_results(plan, self._read("consumer-result.json"), "success")
+        self.assertEqual("success", rows["project:lib:host-tests"]["status"])
+        self.assertEqual(1, self._read("consumer-result.json")["selected_count"])
+        self.assertEqual(raw, request.read_bytes())
+        self.assertFalse(sentinel.exists())
+
+    def test_plan_file_handoff_rejects_reuse_inside_checkout_and_invalid_context(self):
+        event = self._pr()
+        env = self._trusted_env(event)
+        request = self.output.parent / "plan.json"
+        request.write_text("existing output", encoding="utf-8")
+        result = self._trusted_cli(env, "--plan-consumer", "--output", str(request))
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("new and outside the checkout", result.stderr)
+        self.assertEqual("existing output", request.read_text())
+        inside = self.root / "plan.json"
+        result = self._trusted_cli(env, "--plan-consumer", "--output", str(inside))
+        self.assertNotEqual(0, result.returncode)
+        self.assertFalse(inside.exists())
+
+        absent = self.output.parent / "absent.json"
+        link = self.output.parent / "link.json"
+        link.symlink_to(absent)
+        result = self._trusted_cli(env, "--plan-consumer", "--output", str(link))
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("must not be a symlink", result.stderr)
+        self.assertFalse(absent.exists())
+        invalid = dict(env, GITHUB_REPOSITORY_ID="invalid")
+        result = self._trusted_cli(invalid, "--plan-consumer", "--output", str(absent))
+        self.assertNotEqual(0, result.returncode)
+        self.assertFalse(absent.exists())
+        result = self._trusted_cli(env, "--plan-changes", "--output", str(absent))
+        self.assertNotEqual(0, result.returncode)
+        self.assertFalse(absent.exists())
+        self.assertEqual("", self._git("status", "--porcelain"))
+
     def test_hosted_cli_executes_exact_retained_plan_and_returns_actual_status(self):
         event = self._pr()
         plan = self._plan(event)
@@ -332,6 +418,23 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
                         self._run(plan, event)
                 run.assert_called_once()
                 self.assertFalse((self.output / "consumer-result.json").exists())
+
+    def _trusted_env(self, event, **variables):
+        event_path = self.output.parent / "event.json"
+        event_path.write_text(json.dumps(event), encoding="utf-8")
+        pythonpath = os.pathsep.join(str((CONSUMER / "modules" / name / "src").resolve())
+                                     for name in ("ci", "merge-policy"))
+        return dict(os.environ, GITHUB_EVENT_PATH=str(event_path),
+                    GITHUB_EVENT_NAME="pull_request", GITHUB_SHA=self.policy_event_sha,
+                    GITHUB_REPOSITORY_ID=str(REPOSITORY_ID), GITHUB_REF=PR_REF,
+                    PYTHONPATH=pythonpath, PYTHONNOUSERSITE="1",
+                    PYTHONDONTWRITEBYTECODE="1", **variables)
+
+    def _trusted_cli(self, env, *args):
+        return subprocess.run(
+            [sys.executable, "-P", "-m", "cad_reference_ci.ci",
+             "--root", str(self.root), *args],
+            cwd=self.output.parent, env=env, text=True, capture_output=True)
 
     def _run_cli(self, plan, event, *, variables=None, extra=()):
         request = self.output.parent / "request.json"
