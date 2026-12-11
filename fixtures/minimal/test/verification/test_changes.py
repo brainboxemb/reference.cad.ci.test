@@ -476,6 +476,116 @@ class ChangePlanningTests(unittest.TestCase):
                             event_sha=self.head, repository_id=REPOSITORY_ID,
                             source_ref=BRANCH_REF, draft_feedback=True)
 
+    def test_strict_pr_merge_is_opt_in_and_precedes_feedback(self):
+        self._git("checkout", "--detach", self.head)
+        event = dict(self._pr(), before=self.base)
+        for event_sha in (self.merge, self.head):
+            with self.subTest(event_sha=event_sha):
+                self.assertEqual(EXPECTED_PATHS, self._plan(
+                    "pull_request", event, event_sha, PR_REF)["changed_paths"])
+                with self.assertRaisesRegex(ConfigError, "verified PR merge checkout required"):
+                    self._plan("pull_request", event, event_sha, PR_REF,
+                               require_pr_merge=True, draft_feedback=True)
+        self._git("checkout", "--detach", self.merge)
+        options = {"draft_feedback": True, "change_entries": True}
+        default = self._plan("pull_request", event, self.merge, PR_REF, **options)
+        self.assertEqual(default, self._plan("pull_request", event, self.merge, PR_REF,
+                                             require_pr_merge=True, **options))
+        wrong = self._pr()
+        wrong["pull_request"]["base"]["sha"] = self.head
+        wrong["pull_request"]["head"]["sha"] = self.target
+        with self.assertRaisesRegex(ConfigError, "merge parents"):
+            self._plan("pull_request", wrong, self.merge, PR_REF,
+                       require_pr_merge=True, draft_feedback=True)
+
+    def test_cbpf_owner_complete_and_draft_software_scope(self):
+        # The owner rule is from forge_dev_ci/classify.py at the pinned CBPF
+        # revision, not a path policy of the shared change planner.
+        self._git("checkout", "--detach", self.base)
+        (self.root / "README.md").write_text("documentation\n", encoding="utf-8")
+        docs_head = self._commit("documentation only")
+        (self.root / "config.yml").write_text("schema: 2\n", encoding="utf-8")
+        code_head = self._commit("software change")
+        (self.root / "README.md").write_text("later draft feedback\n", encoding="utf-8")
+        draft_head = self._commit("later documentation")
+        for head, before, draft, action, complete, expected in (
+                (docs_head, self.base, False, "opened", ["README.md"], False),
+                (draft_head, code_head, True, "synchronize", ["README.md", "config.yml"], False),
+                (draft_head, "f" * 40, True, "synchronize", ["README.md", "config.yml"], True),
+                (draft_head, code_head, False, "ready_for_review", ["README.md", "config.yml"], True)):
+            with self.subTest(head=head, before=before, draft=draft):
+                self._git("checkout", "--detach", self.target)
+                self._git("merge", "--no-ff", "--no-edit", head)
+                merged = self._git("rev-parse", "HEAD")
+                event = dict(self._pr(), before=before, action=action)
+                event["pull_request"]["head"]["sha"] = head
+                event["pull_request"]["draft"] = draft
+                evidence = self._plan("pull_request", event, merged, PR_REF,
+                                      require_pr_merge=True, draft_feedback=draft)
+                self.assertEqual(complete, evidence["changed_paths"])
+                self.assertEqual(expected, _cbpf_requires_software(evidence))
+                # Module and Ready selection never consume incremental paths.
+                self.assertEqual(complete, self._plan(
+                    "pull_request", event, merged, PR_REF,
+                    require_pr_merge=True)["changed_paths"])
+
+    def test_cbpf_owner_push_and_unavailable_comparisons(self):
+        self._git("checkout", "--detach", self.head)
+        for before, after, paths, expected in (
+                (self.base, self.head, EXPECTED_PATHS, True),
+                (self.head, self.empty, [], False),
+                ("f" * 40, self.head, None, True)):
+            self._git("checkout", "--detach", after)
+            event = self._push(before, after)
+            evidence = self._plan("push", event, after, BRANCH_REF, require_pr_merge=True)
+            self.assertEqual(paths, evidence["changed_paths"])
+            self.assertEqual(expected, _cbpf_requires_software(evidence))
+            self.assertEqual(self._plan("push", event, after, BRANCH_REF), evidence)
+        event = {"repository": {"id": REPOSITORY_ID}, "ref": "dev"}
+        manual = self._plan("workflow_dispatch", event, self.head, BRANCH_REF,
+                            require_pr_merge=True)
+        self.assertTrue(_cbpf_requires_software(manual))
+        with tempfile.TemporaryDirectory() as tmp:
+            clone = Path(tmp) / "shallow"
+            subprocess.run(
+                ["git", "clone", "--depth=1", "--branch", "main",
+                 self.root.as_uri(), str(clone)],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            evidence = ci.plan_changes(clone, "pull_request", self._pr(),
+                                       event_sha=self.merge, repository_id=REPOSITORY_ID,
+                                       source_ref=PR_REF, require_pr_merge=True,
+                                       draft_feedback=True)
+            self.assertIsNone(evidence["changed_paths"])
+            self.assertIsNone(evidence["draft_comparison"]["changed_paths"])
+            with self.assertRaisesRegex(ValueError, "unavailable PR comparison"):
+                _cbpf_requires_software(evidence)
+
+    def test_strict_pr_merge_hosted_cli(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "event.json"
+            path.write_text(json.dumps(self._pr()), encoding="utf-8")
+            env = dict(os.environ, GITHUB_EVENT_PATH=str(path),
+                       GITHUB_EVENT_NAME="pull_request", GITHUB_SHA=self.merge,
+                       GITHUB_REPOSITORY_ID=str(REPOSITORY_ID), GITHUB_REF=PR_REF,
+                       PYTHONPATH=str(CONSUMER / "modules/ci/src"))
+            command = [sys.executable, "-m", "cad_reference_ci.ci",
+                       "--root", str(self.root)]
+            self._git("checkout", "--detach", self.merge)
+            actual = json.loads(subprocess.check_output(
+                command + ["--plan-changes", "--require-pr-merge", "--draft-feedback"],
+                env=env, text=True))
+            self.assertEqual(self._plan("pull_request", self._pr(), self.merge, PR_REF,
+                                        require_pr_merge=True, draft_feedback=True), actual)
+            self._git("checkout", "--detach", self.head)
+            for args in (["--plan-changes", "--require-pr-merge"],
+                         ["--plan-consumer", "--require-pr-merge"]):
+                result = subprocess.run(command + args, env=env, text=True,
+                                        capture_output=True, check=False)
+                self.assertNotEqual(0, result.returncode)
+                self.assertEqual("", result.stdout)
+            self.assertEqual({path}, set(Path(tmp).iterdir()))
+
     def _plan(self, kind, event, sha, ref, **options):
         return ci.plan_changes(self.root, kind, event, event_sha=sha,
                                repository_id=REPOSITORY_ID, source_ref=ref, **options)
@@ -505,6 +615,18 @@ class ChangePlanningTests(unittest.TestCase):
         return subprocess.check_output(
             ["git", "-C", str(self.root), *args], text=True,
             stderr=subprocess.DEVNULL).strip()
+
+
+def _cbpf_requires_software(evidence):
+    """Representative CBPF caller decision, using only shared comparison evidence."""
+    paths = evidence["changed_paths"]
+    if evidence["event"] == "pull_request":
+        incremental = evidence.get("draft_comparison", {}).get("changed_paths")
+        if incremental is not None:
+            paths = incremental
+        if paths is None:
+            raise ValueError("unavailable PR comparison")
+    return paths is None or any(not path.endswith(".md") for path in paths)
 
 
 class ModulePlanningTests(unittest.TestCase):

@@ -61,6 +61,10 @@ Run the installed `cad_reference_ci.ci.plan_changes` entrypoint against a dispos
 | Tracked gitlink pin changes with diff.ignoreSubmodules=all | Exact dependency path still selected. |
 | Hosted CLI with real event JSON and expected GitHub environment | Same exact path and identity results as the installed Python action; invalid context exits nonzero. No output file or product process. |
 
+### Strict PR merge input for the CBPF owner
+
+Use real diverged Git histories and the installed shared planner, with `require_pr_merge=True`. Compare against the existing CBPF policy at `eef5711ca9c4fbabf509f3fd089042575a4735ad`. Verify exact merge output equals the default planner's evidence, head-only and swapped parents reject before Draft feedback, CLI parity, and push/manual compatibility. A representative consumer-side decision selects available incremental paths for Draft synchronize, otherwise complete paths; `.md` paths alone (including an empty diff) do not require software, whereas code, both sides of renames and deletions do. Unavailable complete PR paths without available requested incremental evidence must reject; unavailable push and manual dispatch retain full work. Verify the decision against independently specified cases without implementing product policy in the reference or starting any product process. This tests change-policy inputs, not production CBPF adoption.
+
 These cases cover the source/changed-path portion of CI-01 and CI-03 only. They do not prove route eligibility, branch-local scope, documentation-only exclusion or product selection. Keep the existing scenario and output verification unchanged.
 
 ## Module ownership selection
