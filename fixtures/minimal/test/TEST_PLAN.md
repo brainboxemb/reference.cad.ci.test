@@ -153,6 +153,10 @@ The same `review_consumer_policy` action (Python and hosted-context CLI) reports
 
 The pilot compares committed metadata, not arbitrary test contents. Changes to trusted workflow implementation and approval of durable PR policy changes require separate design and verification.
 
+### Isolated approved-policy handoff
+
+The Python-only pilot receives an independently approved digest of the complete policy review from a trusted fixture caller; it does not obtain or establish GitHub approval. Use real committed policy changes and independently hash canonical JSON (sorted keys, compact separators, UTF-8). Require a Ready full-scope PR and an actual policy change. Verify exact approval permits execution, retains the digest in policy.json, and permits independent completed-result verification only with the same approval. Missing, malformed, stale (different head, target or plan), unnecessary (unchanged policy), Draft and permanent-event approvals reject before dependency setup, process or output. Existing CLI and unchanged-policy behavior remain unchanged. The production actor and permissions source is outside this pilot.
+
 ## Isolated consumer execution
 
 Implementation: [test_consumer_execution.py — ConsumerExecutionAcceptance](verification/test_consumer_execution.py), using [shared disposable fixture setup](verification/consumer_fixture.py).
