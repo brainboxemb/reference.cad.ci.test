@@ -1,0 +1,26 @@
+{
+  "attempt_started_at": "2026-12-11T11:54:02Z",
+  "attempt_updated_at": "2026-12-11T11:55:24Z",
+  "job_sum_complete": true,
+  "job_sum_seconds": 80.0,
+  "jobs": [
+    {
+      "completed_at": "2026-12-11T11:55:24Z",
+      "conclusion": "success",
+      "created_at": "2026-12-11T11:54:02Z",
+      "elapsed_seconds": 80.0,
+      "id": 149956503055,
+      "queue_seconds": 2.0,
+      "started_at": "2026-12-11T11:54:04Z",
+      "status": "completed"
+    }
+  ],
+  "jobs_total_observed": 1,
+  "jobs_with_duration": 1,
+  "queue_seconds": 0.0,
+  "schema": 1,
+  "task_spans": null,
+  "timestamp_basis": "run_started_at",
+  "wall_basis": "completed_attempt_updated_at_proxy",
+  "wall_seconds": 82.0
+}
