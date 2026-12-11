@@ -1,3 +1,0 @@
-# Agent guidance — isolated CI acceptance
-
-Read README.md and [acceptance plan](docs/dhf/verification/acceptance.md). The reference repository owns architecture, implementation and policy; this repository owns independent acceptance fixtures and observed evidence. Use the exact reference revision in ci.yml. Do not edit production repositories, publish across repositories, invent a competing implementation or enable write-capable workflows before explicit acceptance scope and safety checks. Record actual runs and unresolved cases, not inferred success. Work in approved branches; no direct merges after the initial bootstrap.

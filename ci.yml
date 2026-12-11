@@ -1,15 +1,7 @@
 schema: 1
-branches:
-  stable: main
-  development: dev
-  experimental: exp
-  temporary_prefixes: [issue/, fix/, feature/, docs/, chore/, release/]
-generated:
-  build_branch: build
-  pages_branch: gh-pages
-dependencies:
-  reference:
-    repository: brainboxemb/reference.cad.ci
-    revision: f654a9137a42bd1acfae7b829e3942200a8ea8e8
+profile: library
 roots:
-  output: build
+  source: src
+  tests: tests
+execution:
+  host_tests: true
