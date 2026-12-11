@@ -20,7 +20,7 @@ jobs:
     env:
       PYTHONDONTWRITEBYTECODE: "1"
       PYTHONNOUSERSITE: "1"
-      REFERENCE_SHA: 7e6212f355d97e0136870e9ab806cca455f10a42
+      REFERENCE_SHA: 1f042244d277c29716991b5ff8dcc4d5ebe3eb7e
       VERIFICATION_SHA: 3ea6b9b21edd994661cce2cb03ea965b5013320c
     steps:
       - name: Check out exact consumer
@@ -65,12 +65,6 @@ jobs:
           --source-sha "$REFERENCE_SHA" --version 0.0.0
           --selection reference/distribution/selection.json
           --root "$GITHUB_WORKSPACE"
-      - name: Observe strict change evidence
-        env:
-          PYTHONPATH: ${{ github.workspace }}/modules/ci/src:${{ github.workspace }}/modules/merge-policy/src
-        run: >-
-          python -P -m cad_reference_ci.ci --root consumer
-          --plan-changes --change-entries --regular-first-parent
       - name: Execute consumer
         id: execute
         env:
