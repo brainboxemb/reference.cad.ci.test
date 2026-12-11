@@ -1,12 +1,16 @@
 """Verify deterministic standalone trial preparation without GitHub writes."""
 
 import hashlib
+import json
+import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
 from prepare import prepare
+from verify import _expected_fixture
 
 
 _FIXTURE = Path(__file__).resolve().parents[2]
@@ -76,6 +80,60 @@ class HostedPreparationAcceptance(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "clean"):
             prepare(self.control, _REFERENCE, output)
         self.assertFalse(output.exists())
+
+    def test_actual_control_checkout_preparation(self):
+        control = _FIXTURE.parents[1]
+        reference = os.environ["HOSTED_TRIAL_REFERENCE_SHA"]
+        output = self.directory / "actual-control"
+        command = [sys.executable, str(_FIXTURE / "test/hosted/prepare.py"),
+                   "--reference-sha", reference, "--output", str(output)]
+        record = json.loads(subprocess.check_output(command, cwd=control, text=True))
+        self.assertEqual(os.environ["EXPECTED_SOURCE_SHA"], record["verification_sha"])
+        self.assertEqual(reference, record["reference_sha"])
+        # Git object IDs allow direct comparison with a subsequent actual EXP tree.
+        blobs = {}
+        for path in sorted(output.rglob("*")):
+            if path.is_file():
+                data = path.read_bytes()
+                name = path.relative_to(output).as_posix()
+                self.assertEqual(hashlib.sha256(data).hexdigest(), record["files"][name])
+                header = f"blob {len(data)}".encode("ascii") + b"\0"
+                blobs[name] = hashlib.sha1(header + data).hexdigest()
+        self.assertEqual(set(record["files"]), set(blobs))
+        self.assertEqual(set(_PRODUCT) | {"modules/README.md", ".github/workflows/ci.yml"},
+                         set(blobs))
+        print("Prepared EXP blobs: " + json.dumps(blobs, sort_keys=True), flush=True)
+
+    def test_independent_hosted_inventory_rejects_unexpected_or_altered_inputs(self):
+        output = self.directory / "trial"
+        prepare(self.control, _REFERENCE, output)
+        def git(*args):
+            return subprocess.check_output(["git", "-C", str(output), *args])
+        git("init", "-q")
+        git("config", "user.name", "Fixture")
+        git("config", "user.email", "fixture@example.invalid")
+        git("add", ".")
+        git("commit", "-qm", "Prepared trial")
+        fixture = self.control / "fixtures/lib"
+        self.assertEqual("success", _expected_fixture(
+            output, fixture, _REFERENCE, self.revision))
+        source = output / "src/fixture_library.py"
+        baseline = source.read_bytes()
+        source.write_bytes(baseline.replace(b"return width * height", b"return width + height"))
+        self.assertEqual("failure", _expected_fixture(
+            output, fixture, _REFERENCE, self.revision))
+        source.write_bytes(baseline)
+        workflow = output / ".github/workflows/ci.yml"
+        original = workflow.read_bytes()
+        workflow.write_bytes(original + b"\n# altered")
+        with self.assertRaises(RuntimeError):
+            _expected_fixture(output, fixture, _REFERENCE, self.revision)
+        workflow.write_bytes(original)
+        (output / "extra.txt").write_text("extra", encoding="utf-8")
+        git("add", "extra.txt")
+        git("commit", "-qm", "Unexpected file")
+        with self.assertRaisesRegex(RuntimeError, "inventory"):
+            _expected_fixture(output, fixture, _REFERENCE, self.revision)
 
     def _git(self, *args):
         return subprocess.check_output(["git", "-C", str(self.control), *args])

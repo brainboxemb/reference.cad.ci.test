@@ -37,7 +37,7 @@ def verify(consumer, runtime, independent_plan, result_directory):
     _equal("installed reference", installed["source_sha"], reference_sha)
     _equal("installed version", installed["version"], "0.0.0")
 
-    conclusion = _expected_fixture(consumer, control / "root")
+    conclusion = _expected_fixture(consumer, control, reference_sha, verification_sha)
     plan = _read(result_directory / "consumer-plan.json")
     _equal("recomputed plan", _read(independent_plan), plan)
     _equal("source event", plan["source"], _expected_source(consumer))
@@ -98,18 +98,44 @@ def verify(consumer, runtime, independent_plan, result_directory):
             "observed_conclusion": result["conclusion"], "status": "success"}
 
 
-def _expected_fixture(consumer, fixture):
-    path = Path("src/fixture_library.py")
-    baseline = (fixture / path).read_bytes()
+def _expected_fixture(consumer, control, reference_sha, verification_sha):
+    """Check all standalone consumer inputs against the pinned control source."""
+    fixture = control / "root"
+    source = "src/fixture_library.py"
+    product = ("README.md", "ci.yml", "build.yml", source, "tests/test_library.py")
+    marker = "modules/README.md"
+    workflow = ".github/workflows/ci.yml"
+    expected = set(product) | {marker, workflow}
+    actual = set(filter(None, _git(consumer, "ls-tree", "-r", "--name-only",
+                                   "-z", "HEAD").split("\0")))
+    _equal("complete consumer file inventory", actual, expected)
+    for name in sorted(expected):
+        path = consumer / name
+        if path.is_symlink() or not path.is_file():
+            raise RuntimeError(f"invalid consumer file: {name}")
+        mode = _git(consumer, "ls-tree", "HEAD", "--", name).split()[0]
+        _equal(f"mode of {name}", mode, "100644")
+    baseline = (fixture / source).read_bytes()
     failure = baseline.replace(b"return width * height", b"return width + height")
     if baseline == failure:
         raise RuntimeError("expected fixture multiplication")
-    actual = (consumer / path).read_bytes()
-    if actual not in (baseline, failure):
+    actual_source = (consumer / source).read_bytes()
+    if actual_source not in (baseline, failure):
         raise RuntimeError("unknown fixture product variant")
-    for name in ("README.md", "ci.yml", "build.yml", "tests/test_library.py"):
-        _equal(name, (consumer / name).read_bytes(), (fixture / name).read_bytes())
-    return "success" if actual == baseline else "failure"
+    for name in product:
+        if name != source:
+            _equal(name, (consumer / name).read_bytes(), (fixture / name).read_bytes())
+    hosted = control / "test/hosted"
+    _equal(marker, (consumer / marker).read_bytes(), (hosted / "modules.md").read_bytes())
+    template = (hosted / "ci.yml").read_text(encoding="utf-8").splitlines(keepends=True)
+    pins = {"      REFERENCE_SHA: ": reference_sha,
+            "      VERIFICATION_SHA: ": verification_sha}
+    for prefix, revision in pins.items():
+        matches = [index for index, line in enumerate(template) if line.startswith(prefix)]
+        _equal(f"pin count for {prefix}", len(matches), 1)
+        template[matches[0]] = prefix + revision + "\n"
+    _equal(workflow, (consumer / workflow).read_bytes(), "".join(template).encode("utf-8"))
+    return "success" if actual_source == baseline else "failure"
 
 
 def _expected_source(consumer):

@@ -75,7 +75,7 @@ def project_checks(revision):
     tests("test_multi_root.py", pythonpath=paths)
     tests("test_catalog_fixture.py", directory="fixtures/cad/test/verification")
     tests("test_hosted_preparation.py", directory="fixtures/lib/test/verification",
-          pythonpath=("fixtures/lib/test/hosted",))
+          pythonpath=("fixtures/lib/test/hosted",), HOSTED_TRIAL_REFERENCE_SHA=revision)
     plan = ROOT / "log-producer/host-plan.json"
     python("-m", "cad_reference_ci.ci", "--projects", "--scope", "test",
            "--evidence", str(plan), pythonpath=paths)
