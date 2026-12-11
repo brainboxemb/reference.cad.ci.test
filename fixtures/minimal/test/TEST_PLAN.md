@@ -144,6 +144,24 @@ Using the actual installed consumer planner and disposable Git histories, retain
 
 The pilot compares committed metadata, not arbitrary test contents. Changes to trusted workflow implementation, approval of durable policy changes and push/manual execution require separate design and verification.
 
+## Isolated consumer execution
+
+Use the installed top-level `run_consumer` entrypoint on the same real aggregate Git fixture as planning. Supply the retained plan and independently supplied event identity. Use a fresh external output directory.
+
+| Case | Expected |
+| --- | --- |
+| Focused library change | Real library unittest subprocess passes; no other processes or module setup; excluded receipts retained. |
+| Focused failing library source | Real unittest exit failure, failed receipt and aggregate failure. |
+| Focused module-test change | Execute only that actual module's tests, with module source and checkout root. |
+| Ready PR with branch-bound build-only request | All required modules and both host checks execute; no reselect from build.yml. Mock only process/setup boundaries to verify exact call order and owner paths. |
+| Module test fails or process cannot start | Record actual failure; later independent modules and host checks attempted. |
+| Shared dependency setup fails | Selected modules blocked; host checks still attempted; aggregate failure. |
+| Empty verified comparison | No setup/process calls, all exclusions retained, selected count zero. |
+| Altered plan, unauthorized durable policy or existing/inside-checkout output | Reject before setup/process/output mutation. |
+| Candidate source changes during execution | No completed summary; cannot report successful execution. |
+
+Independently read the retained plan, policy receipt, setup result, per-owner receipts and summary; check exact plan/source/target identities, selected and skipped IDs, exit codes, timing fields and aggregate status. Run the real focused checks separately from the ordered process mocks. No new hosted workflow, publication or live cancellation claim.
+
 ## Acceptance and timing
 Baseline runs the four finite scenarios on one runner (four Jobs, seven task receipts, six selected tasks). Measure installation separately from scenario planning, execution and verification. Retain the actual receipts and suite timing. Keep asynchronous LOG and repository-local tests separate. No reference release, product adoption or performance claim until the exact candidate has passed.
 
