@@ -16,3 +16,11 @@ __pycache__/
 /log*/
 /.reference/installed.json
 /modules/
+
+# Runner-local installed reference copies; never commit generated candidate bytes.
+/fixtures/*/root/modules/
+/fixtures/*/root/site/
+/fixtures/*/root/.github/
+/fixtures/*/root/.reference/
+/fixtures/*/root/build/
+/scenario-output/

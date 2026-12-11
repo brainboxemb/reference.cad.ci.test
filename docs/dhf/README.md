@@ -1,3 +1,3 @@
-# Design History File
+# Test documentation
 
-[Verification](verification/acceptance.md). No approved live acceptance results yet.
+[Current Test Plan](verification/acceptance.md) is the entrypoint. Earlier reports remain in Git history.

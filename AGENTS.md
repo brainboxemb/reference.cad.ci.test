@@ -1,17 +1,42 @@
-# Agent guidance — isolated CI acceptance
+# Agent guidance — CI reference tests
 
-Read README.md and [acceptance plan](docs/dhf/verification/acceptance.md). The reference repository owns architecture, implementation and policy; this repository owns independent acceptance fixtures and observed evidence. Use the selected branch and exact resolved revision from the independent local acceptance infrastructure. Do not edit production repositories, publish across repositories, invent a competing implementation or enable write-capable workflows before explicit acceptance scope and safety checks. Record actual runs and unresolved cases, not inferred success. Use the lightweight repository development model: issue branches target main directly; require successful PR Checks and owner-authorized squash integration through the GitHub PR. Do not push source changes directly to main.
+This repository defines independent tests and expected CI behavior. The reference repository (`brainboxemb/reference.cad.ci`) owns the shared architecture, policy and implementation. Do not implement a competing CI system here.
 
-## Independent engineering work
-Work independently through a coherent sequence of development and testing tasks, aiming for substantial uninterrupted active work periods (approximately 30 minutes when the execution environment permits). Do not stop after every minor edit or test. Recheck completed test runs, fix failures and proceed to the next authorized gate. Keep unrelated work on the backlog; stop at genuine blockers, required owner decisions, safety boundaries or execution limits. Report observed results, not assumed time or background activity. Use normal, precise engineering English in code, comments, configuration, commits, issues, pull requests and engineering documentation; prefer established terms and avoid invented jargon and promotional language. Use the user's language in conversation.
+## Read before editing
 
-## Reference selection and fixture ownership
-Use `_local_root/ci.yml` for reference branch selection (default MAIN). Resolve the selected branch once per run and use the exact SHA in every dependent job; preserve the branch and SHA in evidence. `_local_root/` owns this repository's CI orchestration, shared integration checks and reference selection. `fixtures/<id>/root/` owns each product fixture and its normal source, configuration and product tests. `fixtures/<id>/test/` owns independent fixture-specific scenarios and verification; never make the product root depend on this sibling test directory. Root `ci.yml` describes the tested consumer, not local orchestration. Consumers use published versioned snapshots; branch acceptance remains an unpublished test operation. No production writes.
+Read [README](README.md), the [Test Plan](docs/dhf/verification/acceptance.md) and the applicable fixture Test Plan. Read the corresponding architecture in the selected reference revision, starting with `docs/dhf/architecture/ci.md`.
 
-Existing dev/exp branches are retained for controlled lifecycle fixtures, not required development lanes. Keep the integrated consumer policy in root ci.yml separate from independent acceptance infrastructure in _local_root. Until reference-local merge automation is qualified, ordinary owner-approved GitHub PR integration is the intended process.
+## Development rules
 
-## Engineering terminology
-Use PR Checks, CI Build, Test Plan, Test Results, Test Report, Unit Tests, Integration Tests and Verification. Reserve Qualification for formal qualification processes. Use these terms in new and updated engineering documentation, CI workflows, software and reports. Keep historical records and existing machine-readable interfaces unchanged unless explicitly migrating them.
+- Define the required behavior in the relevant architecture document and the inputs, expected results and verification method in the Test Plan before changing the implementation.
+- Use the top-level Python CI entrypoint and separate modules with clear Python interfaces. Standardize common CI behavior across consumer repositories; keep product-specific execution in the owning modules.
+- Use existing Python and unittest.mock facilities. Do not add a workflow language, mock framework, task registry or unnecessary configuration. Mock external dependencies, not the CI behavior being verified.
+- Keep GitHub Actions responsible for triggers, permissions, environment and concise entrypoint calls. No inline Python or shell programs. Keep LOG and output publication independent.
+- Implement only required behavior. Keep short related tests on one runner with one environment setup. Add runners only for a demonstrated performance, platform or isolation requirement.
 
-## CI performance baseline
-Keep short related tests and scenarios on one runner, with one environment setup. Do not allocate runners to individual tasks, plans, verification or scenarios without a measured reason or actual isolation/platform requirement. Measure the minimal baseline first, including startup overhead versus execution. Keep execution logic in owned software. Workflow YAML declares triggers, permissions, environment and concise tool entrypoints; no inline Python or shell programs. Keep LOG and output publication independent. Do not claim workflow duration as actual task time.
+## Working practice
+
+- Check repository, branch, revision, approved scope and active issues/PRs before editing.
+- Work on issue branches targeting main; require successful exact-candidate PR Checks and explicit owner authorization for squash integration. No direct source pushes to main. Keep consumer main/dev/exp policy separate.
+- Run the cheapest reliable tests first, then independent Integration Tests. Use live workflows only to verify behavior that requires them. Preserve accepted evidence and existing data formats unless a migration is approved.
+- Continue through related authorized work and verification without stopping after every small change. Aim for approximately 30 minutes of active work when the environment permits. Stop at a genuine blocker, required decision or execution limit; report actual results, revisions, timings and remaining work. Never claim unattended work.
+- Use plain engineering English in repository content. Use PR Checks, CI Build, Test Plan, Test Results, Test Report, Unit Tests, Integration Tests and Verification; reserve Qualification for formal qualification.
+
+## Documentation
+
+Keep this file as standing instructions, not a development log. Maintain one current design per subject and one current Test Plan for each test scope. Put decisions, past results and implementation history in issues, change records or Test Reports. Do not duplicate design text in agent files or module guides.
+
+## Reference and fixture rules
+
+- Select the reference branch through `_local_root/ci.yml` or the explicit workflow input (default main). Resolve one exact SHA per run and retain it with the test source SHA. Install that revision in each consumer root. Verify installed bytes and import origin.
+- `_local_root/modules/` owns this repository's runner, reference installation and shared verification. Keep source and tests in their owning modules.
+- `fixtures/<id>/root/` contains the consumer's configuration, source, product tests and installed reference. `fixtures/<id>/test/` contains independent Scenarios and verification. The consumer must not depend on its sibling test directory or enclosing test repository configuration.
+- Root `ci.yml` describes the tested aggregate consumer, not local test orchestration. Do not introduce a consumer task registry.
+- Branch acceptance uses unpublished snapshots; product consumers use published versions. No production writes or new write-capable workflows without explicit approval.
+
+## Scenario rules
+
+- A Scenario defines the Job request, mock inputs or consumer behavior, and independently specified expected results. Call the installed top-level Python CI entrypoint. Never pass expected outcomes to the implementation.
+- Use `unittest.mock` at real external dependency boundaries. Use ordered `side_effect` responses or exceptions, and verify call counts, arguments and order where relevant. Keep ordered responses deterministic; do not rely on parallel call order.
+- Verify actual decisions, outcomes and recorded results, including failure and skip behavior. Keep a small real-process baseline separate from mock tests. Test real GitHub lifecycle events separately when required.
+- The [Test Plan](docs/dhf/verification/acceptance.md) defines which tests to run and why; fixture details belong in the fixture Test Plan. Do not repeat reference source Unit Tests or replay historical API runs in routine CI. Verify current LOG results without historical scans, recovery or reporting.

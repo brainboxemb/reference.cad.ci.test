@@ -16,7 +16,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   acceptance:
@@ -28,6 +27,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -37,7 +37,7 @@ jobs:
         id: target
         env:
           REQUESTED_BRANCH: ${{ inputs.reference_branch || '' }}
-        run: python _local_root/tools/reference.py target --requested "$REQUESTED_BRANCH" --github-output "$GITHUB_OUTPUT"
+        run: python _local_root/modules/ci/src/reference.py target --requested "$REQUESTED_BRANCH" --github-output "$GITHUB_OUTPUT"
       - name: Check out selected reference
         uses: actions/checkout@v7
         with:
@@ -54,8 +54,7 @@ jobs:
         env:
           REFERENCE_BRANCH: ${{ steps.target.outputs.branch }}
           EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          GH_TOKEN: ${{ github.token }}
-        run: python _local_root/tools/ci.py
+        run: python _local_root/modules/ci/src/ci.py
       - name: Retain reference identity
         if: always()
         uses: actions/upload-artifact@v7
@@ -98,27 +97,6 @@ jobs:
           name: host-tests-tool
           path: build/test/tool/host-tests.json
           if-no-files-found: warn
-      - name: Retain structured pilot evidence
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: run-evidence-pilot-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            log/
-            log-receipt/
-            log-plan/
-            log-public/
-            scenario-log/
-            scenario-log-failure/
-            scenario-log-baseline/
-          if-no-files-found: warn
-      - name: Retain current producer receipt
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: producer-receipt-${{ github.run_id }}-${{ github.run_attempt }}-run-evidence
-          path: log-producer/receipt.json
-          if-no-files-found: warn
       - name: Retain integrated unpublished snapshot
         if: always()
         uses: actions/upload-artifact@v7
@@ -132,6 +110,13 @@ jobs:
         with:
           name: scenario-suite-${{ github.run_id }}-a${{ github.run_attempt }}
           path: scenario-output/
+          if-no-files-found: warn
+      - name: Retain isolated consumer execution
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: consumer-execution-${{ github.run_id }}-a${{ github.run_attempt }}
+          path: consumer-execution/
           if-no-files-found: warn
       - name: Retain acceptance timing
         if: always()

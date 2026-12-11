@@ -1,9 +1,14 @@
 schema: 1
 id: failure
 job:
+  action: test
+  scheduler: local
   tasks:
-    - {id: fail, task: failure, selected: true}
+    - {id: check, task: consumer, selected: true}
+root:
+  behaviour:
+    consumer: {exit_code: 1, delay_seconds: 0}
 expected:
   conclusion: failure
   tasks:
-    fail: failure
+    check: failure

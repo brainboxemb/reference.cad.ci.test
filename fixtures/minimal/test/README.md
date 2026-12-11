@@ -1,3 +1,3 @@
-# Minimal project
+# Minimal consumer
 
-No CAD runtime or compiler. The baseline suite runs all four finite scenarios on one machine with one environment setup. Job tasks reuse the existing Python test runner, including explicit local parallel execution. Scenario definitions own expected results. Deliberate failures remain actual task failures; the suite passes only when all expected outcomes match. An unselected task starts no subprocess. Cancellation uses a separate bounded lifecycle test. Keep planning, execution and verification in software; GitHub workflow YAML only orchestrates setup, the suite entrypoint and evidence retention.
+Use the [Test Plan](TEST_PLAN.md) and [Scenario files](scenarios/). Each Scenario specifies the requested Job, the consumer's mock behavior and the expected results. [scenario.py](scenario.py) passes those inputs to the installed reference and verifies the actual results.

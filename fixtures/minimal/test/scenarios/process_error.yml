@@ -1,0 +1,26 @@
+schema: 1
+id: process_error
+
+job:
+  action: test
+  scheduler: local
+  tasks:
+    - {id: first, task: consumer, selected: true}
+    - {id: second, task: secondary, selected: true}
+    - {id: third, task: consumer, selected: true}
+
+mock:
+  test.execute:
+    side_effect:
+      - return: 0
+      - raise: FileNotFoundError
+      - return: 0
+
+expected:
+  conclusion: failure
+  tasks:
+    first: success
+    second: failure
+    third: success
+  calls:
+    test.execute: 3

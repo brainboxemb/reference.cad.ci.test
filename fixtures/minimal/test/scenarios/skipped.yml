@@ -1,11 +1,17 @@
 schema: 1
 id: skipped
 job:
+  action: test
+  scheduler: local
   tasks:
-    - {id: pass, task: success, selected: true}
-    - {id: omit, task: failure, selected: false}
+    - {id: check, task: consumer, selected: true}
+    - {id: omit, task: secondary, selected: false}
+root:
+  behaviour:
+    consumer: {exit_code: 0, delay_seconds: 0}
+    secondary: {exit_code: 1, delay_seconds: 0}
 expected:
   conclusion: success
   tasks:
-    pass: success
+    check: success
     omit: skipped

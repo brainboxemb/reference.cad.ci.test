@@ -1,5 +1,0 @@
-schema: 1
-tasks:
-  success: {test: test_success.py}
-  failure: {test: test_failure.py}
-  wait: {test: test_wait.py}

@@ -1,9 +1,14 @@
 schema: 1
 id: cancel
 job:
+  action: test
+  scheduler: local
   tasks:
-    - {id: wait, task: wait, selected: true}
+    - {id: check, task: consumer, selected: true}
+root:
+  behaviour:
+    consumer: {exit_code: 0, delay_seconds: 90}
 expected:
   conclusion: cancelled
   tasks:
-    wait: cancelled
+    check: cancelled
