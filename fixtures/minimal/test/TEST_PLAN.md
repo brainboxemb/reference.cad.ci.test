@@ -52,6 +52,9 @@ Run the installed `cad_reference_ci.ci.plan_changes` entrypoint against a dispos
 | Empty commit push | Verified empty changed paths. |
 | Manual branch dispatch | Exact source identity; unavailable comparison. |
 | Invalid repository ID, branch, event or push after | Reject; no product process. |
+| Actual depth-one clone of the merge commit | Ordered parent headers establish exact identity; missing base tree yields unavailable comparison rather than identity rejection. |
+| Tracked gitlink pin changes with diff.ignoreSubmodules=all | Exact dependency path still selected. |
+| Hosted CLI with real event JSON and expected GitHub environment | Same exact path and identity results as the installed Python action; invalid context exits nonzero. No output file or product process. |
 
 These cases cover the source/changed-path portion of CI-01 and CI-03 only. They do not prove route eligibility, branch-local scope, documentation-only exclusion or product selection. Keep the existing scenario and output verification unchanged.
 

@@ -1,7 +1,10 @@
 """Verify installed CI change evidence against independent real Git histories."""
 
+import json
+import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -157,6 +160,72 @@ class ChangePlanningTests(unittest.TestCase):
         event["pull_request"]["base"]["repo"]["id"] = 102
         with self.assertRaises(ConfigError):
             self._plan("pull_request", event, self.merge, PR_REF)
+
+    def test_shallow_merge_identity_known_but_diff_unavailable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            clone = Path(tmp) / "shallow"
+            subprocess.run(
+                ["git", "clone", "--depth=1", "--branch", "main",
+                 self.root.as_uri(), str(clone)],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            actual = ci.plan_changes(clone, "pull_request", self._pr(),
+                                     event_sha=self.merge, repository_id=REPOSITORY_ID,
+                                     source_ref=PR_REF)
+            self.assertEqual(self.merge, actual["checkout_sha"])
+            self.assertEqual(self.target, actual["comparison_base"])
+            self.assertEqual(self.merge, actual["comparison_head"])
+            self.assertIsNone(actual["changed_paths"])
+            self.assertEqual("DIFF_UNAVAILABLE", actual["comparison_reason"])
+            wrong = self._pr()
+            wrong["pull_request"]["base"]["sha"] = self.base
+            with self.assertRaisesRegex(ConfigError, "merge parents"):
+                ci.plan_changes(clone, "pull_request", wrong,
+                                event_sha=self.merge, repository_id=REPOSITORY_ID,
+                                source_ref=PR_REF)
+
+    def test_gitlink_pin_change_not_hidden_by_repo_config(self):
+        self._git("checkout", "--detach", self.head)
+        self._git("update-index", "--add", "--cacheinfo", f"160000,{self.base},dependency")
+        self._git("commit", "-m", "first dependency pin")
+        before = self._git("rev-parse", "HEAD")
+        self._git("update-index", "--cacheinfo", f"160000,{self.head},dependency")
+        self._git("commit", "-m", "second dependency pin")
+        after = self._git("rev-parse", "HEAD")
+        self._git("config", "diff.ignoreSubmodules", "all")
+        self.assertEqual("", self._git("diff", "--name-only", before, after))
+        actual = self._plan("push", self._push(before, after), after, BRANCH_REF)
+        self.assertEqual(["dependency"], actual["changed_paths"])
+        self.assertEqual("PUSH_ANCESTOR", actual["comparison_reason"])
+
+    def test_hosted_cli_reads_actual_event_and_rejects_bad_context(self):
+        self._git("checkout", "--detach", self.head)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "event.json"
+            path.write_text(json.dumps(self._pr()), encoding="utf-8")
+            env = dict(os.environ, GITHUB_EVENT_PATH=str(path),
+                       GITHUB_EVENT_NAME="pull_request", GITHUB_SHA=self.merge,
+                       GITHUB_REPOSITORY_ID=str(REPOSITORY_ID), GITHUB_REF=PR_REF,
+                       PYTHONPATH=str(CONSUMER / "modules/ci/src"))
+            command = [sys.executable, "-m", "cad_reference_ci.ci",
+                       "--root", str(self.root), "--plan-changes"]
+            actual = json.loads(subprocess.check_output(command, env=env, text=True))
+            self.assertEqual(self.head, actual["checkout_sha"])
+            self.assertEqual(self.base, actual["comparison_base"])
+            self.assertEqual(EXPECTED_PATHS, actual["changed_paths"])
+            self.assertEqual("PR_HEAD_MERGE_BASE", actual["comparison_reason"])
+            self.assertEqual({path}, set(Path(tmp).iterdir()))
+            for invalid in (dict(env, GITHUB_SHA="invalid"),
+                            dict(env, GITHUB_REPOSITORY_ID="999")):
+                with self.subTest(env=invalid["GITHUB_SHA"]):
+                    result = subprocess.run(command, env=invalid, text=True,
+                                            capture_output=True, check=False)
+                    self.assertNotEqual(0, result.returncode)
+                    self.assertEqual("", result.stdout)
+            result = subprocess.run(command + ["--changed"], env=env, text=True,
+                                    capture_output=True, check=False)
+            self.assertNotEqual(0, result.returncode)
+            self.assertEqual("", result.stdout)
 
     def _plan(self, kind, event, sha, ref):
         return ci.plan_changes(self.root, kind, event, event_sha=sha,
