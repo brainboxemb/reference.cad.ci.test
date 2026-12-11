@@ -185,6 +185,23 @@ class ConsumerPlanAcceptance(ConsumerFixture, unittest.TestCase):
         with self.assertRaises(ConfigError):
             self._verify(plan, event)
 
+    def test_retained_plan_is_bound_to_the_validated_event_ref(self):
+        event = self._pr()
+        plan = self._plan(event)
+        self.assertEqual(PR_REF, plan["source"]["event_ref"])
+        other = copy.deepcopy(event)
+        number = event["number"] + 1
+        other["number"] = other["pull_request"]["number"] = number
+        ref = f"refs/pull/{number}/merge"
+        actual = ci.plan_consumer(self.root, "pull_request", other, event_sha=self.merge,
+                                  repository_id=REPOSITORY_ID, source_ref=ref)
+        self.assertEqual(ref, actual["source"]["event_ref"])
+        self.assertNotEqual(plan["plan_sha256"], actual["plan_sha256"])
+        with self.assertRaisesRegex(ConfigError, "differs from exact event"):
+            ci.verify_consumer_plan(self.root, plan, "pull_request", other,
+                                    event_sha=self.merge, repository_id=REPOSITORY_ID,
+                                    source_ref=ref)
+
     def test_ignored_untracked_module_metadata_is_rejected(self):
         self._ignore("modules/hidden/")
         hidden = self.root / "modules/hidden"

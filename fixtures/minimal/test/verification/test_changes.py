@@ -108,6 +108,41 @@ class ChangePlanningTests(unittest.TestCase):
         self.assertEqual([], actual["changed_paths"])
         self.assertEqual("PUSH_ANCESTOR", actual["comparison_reason"])
 
+    def test_optional_raw_change_entries_preserve_modes_and_status(self):
+        self._git("checkout", "--detach", self.head)
+        self.assertNotIn("change_entries", self._plan("pull_request", self._pr(), self.merge, PR_REF))
+        actual = self._plan("pull_request", self._pr(), self.merge, PR_REF, change_entries=True)
+        self.assertEqual([
+            {"path": "config.yml", "status": "D", "old_mode": "100644", "new_mode": "000000"},
+            {"path": "docs/note.md", "status": "A", "old_mode": "000000", "new_mode": "100644"},
+            {"path": "obsolete.py", "status": "D", "old_mode": "100644", "new_mode": "000000"},
+        ], actual["change_entries"])
+        self.assertEqual(EXPECTED_PATHS, actual["changed_paths"])
+        (self.root / "docs/executable.md").write_text("note\n", encoding="utf-8")
+        (self.root / "docs/type.md").write_text("note\n", encoding="utf-8")
+        before = self._commit("mode baseline")
+        (self.root / "docs/executable.md").chmod(0o755)
+        (self.root / "docs/note.md").write_text("revised\n", encoding="utf-8")
+        (self.root / "docs/type.md").unlink()
+        (self.root / "docs/type.md").symlink_to("note.md")
+        (self.root / "new.md").write_text("new\n", encoding="utf-8")
+        after = self._commit("mode and type changes")
+        actual = self._plan("push", self._push(before, after), after, BRANCH_REF,
+                            change_entries=True)
+        self.assertEqual([
+            {"path": "docs/executable.md", "status": "M", "old_mode": "100644", "new_mode": "100755"},
+            {"path": "docs/note.md", "status": "M", "old_mode": "100644", "new_mode": "100644"},
+            {"path": "docs/type.md", "status": "T", "old_mode": "100644", "new_mode": "120000"},
+            {"path": "new.md", "status": "A", "old_mode": "000000", "new_mode": "100644"},
+        ], actual["change_entries"])
+        self.assertEqual([row["path"] for row in actual["change_entries"]], actual["changed_paths"])
+        self._git("checkout", "--detach", self.empty)
+        for previous, expected in ((self.head, []), ("f" * 40, None)):
+            actual = self._plan("push", self._push(previous, self.empty), self.empty,
+                                BRANCH_REF, change_entries=True)
+            self.assertEqual(expected, actual["change_entries"])
+            self.assertEqual(expected, actual["changed_paths"])
+
     def test_unavailable_history_is_not_an_empty_diff(self):
         self._git("checkout", "--detach", self.head)
         for before, reason in ((None, "PUSH_BEFORE_UNAVAILABLE"),
@@ -197,6 +232,9 @@ class ChangePlanningTests(unittest.TestCase):
         actual = self._plan("push", self._push(before, after), after, BRANCH_REF)
         self.assertEqual(["dependency"], actual["changed_paths"])
         self.assertEqual("PUSH_ANCESTOR", actual["comparison_reason"])
+        raw = self._plan("push", self._push(before, after), after, BRANCH_REF, change_entries=True)
+        self.assertEqual([{"path": "dependency", "status": "M", "old_mode": "160000",
+                           "new_mode": "160000"}], raw["change_entries"])
 
     def test_hosted_cli_reads_actual_event_and_rejects_bad_context(self):
         self._git("checkout", "--detach", self.head)
@@ -215,6 +253,11 @@ class ChangePlanningTests(unittest.TestCase):
             self.assertEqual(EXPECTED_PATHS, actual["changed_paths"])
             self.assertEqual("PR_HEAD_MERGE_BASE", actual["comparison_reason"])
             self.assertEqual({path}, set(Path(tmp).iterdir()))
+            raw = json.loads(subprocess.check_output(
+                command + ["--change-entries", "--draft-feedback"], env=env, text=True))
+            self.assertEqual(self._plan("pull_request", self._pr(), self.merge, PR_REF,
+                                        change_entries=True, draft_feedback=True), raw)
+            self.assertIsNone(raw["draft_comparison"]["change_entries"])
             draft = json.loads(subprocess.check_output(
                 command + ["--draft-feedback"], env=env, text=True))
             self.assertEqual(EXPECTED_PATHS, draft["changed_paths"])
@@ -253,6 +296,11 @@ class ChangePlanningTests(unittest.TestCase):
             "changed_paths": ["docs/note.md"],
             "comparison_reason": "PR_DRAFT_INCREMENTAL",
         }, actual["draft_comparison"])
+        raw = self._plan("pull_request", event, new_merge, PR_REF,
+                         draft_feedback=True, change_entries=True)
+        self.assertEqual(EXPECTED_PATHS, raw["changed_paths"])
+        self.assertEqual([{"path": "docs/note.md", "status": "M", "old_mode": "100644",
+                           "new_mode": "100644"}], raw["draft_comparison"]["change_entries"])
         # The synthetic checkout must use the same head-to-head incremental comparison.
         self._git("checkout", "--detach", new_merge)
         merged = ci.plan_changes(self.root, "pull_request", event,
@@ -296,9 +344,9 @@ class ChangePlanningTests(unittest.TestCase):
                             event_sha=self.head, repository_id=REPOSITORY_ID,
                             source_ref=BRANCH_REF, draft_feedback=True)
 
-    def _plan(self, kind, event, sha, ref):
+    def _plan(self, kind, event, sha, ref, **options):
         return ci.plan_changes(self.root, kind, event, event_sha=sha,
-                               repository_id=REPOSITORY_ID, source_ref=ref)
+                               repository_id=REPOSITORY_ID, source_ref=ref, **options)
 
     def _pr(self):
         return {

@@ -51,6 +51,7 @@ Run the installed `cad_reference_ci.ci.plan_changes` entrypoint against a dispos
 | PR merge with swapped or wrong parent identity; unrelated checkout | Reject before product execution. |
 | Push with rename and deletion | Both rename paths and deleted file appear; correct before/after comparison. |
 | Push with zero/missing/non-ancestor before; valid checkout | Unavailable comparison, never empty paths. |
+| Optional change entries | Actual additions/deletions (including both rename sides), regular modifications, executable mode changes, symlinks and gitlinks preserve status and both modes; paths agree with the same comparison. Empty and unavailable comparisons stay distinct, including optional Draft feedback. CLI and Python agree; path-only default stays unchanged. |
 | Empty commit push | Verified empty changed paths. |
 | Manual branch dispatch | Exact source identity; unavailable comparison. |
 | Invalid repository ID, branch, event or push after | Reject; no product process. |
@@ -123,6 +124,7 @@ Copy the actual aggregate fixture configuration, product roots and installed sha
 | Hosted CLI | Same composed result for a valid event; invalid route exits nonzero and emits no plan |
 | Configuration identity | Exact root, declared project ci/build files and all shared module ci/pyproject files, including excluded owners; independently calculate SHA-256 from Git bytes. |
 | Hidden or incomplete configuration | Reject ignored/untracked extra module metadata, ignored/untracked required project config, missing tracked module config and modified config hidden from Git status. |
+| Event ref binding | Two distinct PR numbers/refs with identical compared commits cannot reuse the same retained consumer plan. |
 | Retained plan verification | Unchanged source/event/config reproduces the same canonical digest; altered selection or request with unchanged or recalculated digest fails; a different checkout or event fails. |
 
 The tests use the exact committed source SHA and compare the selected and excluded IDs and scope reasons. Compare the configuration mapping with independently enumerated fixture paths and Git blob bytes; compute the canonical JSON digest independently. Use real Git index flags and ignored files to exercise cases where ordinary status alone is insufficient. The full-snapshot plan is read-only, not evidence that tests passed or that a merge is authorized. Do not enable actual hosted execution in this slice.
