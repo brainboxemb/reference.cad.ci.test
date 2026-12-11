@@ -1,5 +1,7 @@
 """Verify the composed consumer plan using installed CI and policy modules."""
 
+import copy
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -177,6 +179,104 @@ class ConsumerPlanAcceptance(unittest.TestCase):
             self.assertNotEqual(0, result.returncode)
             self.assertEqual("", result.stdout)
             self.assertIn("unsupported branch integration", result.stderr)
+
+    def test_exact_configuration_inventory_and_deterministic_digest(self):
+        plan = self._plan(self._pr())
+        expected_paths = {"ci.yml"}
+        for fixture in ("cad", "lib", "minimal", "tool"):
+            for name in ("ci.yml", "build.yml"):
+                expected_paths.add(f"fixtures/{fixture}/root/{name}")
+        for module in MODULES:
+            for name in ("ci.yml", "pyproject.toml"):
+                expected_paths.add(f"modules/{module}/{name}")
+        expected = {}
+        for path in sorted(expected_paths):
+            content = subprocess.check_output(
+                ["git", "-C", str(self.root), "show", f"{self.head}:{path}"])
+            expected[path] = hashlib.sha256(content).hexdigest()
+        self.assertEqual(expected, plan["configuration"])
+        self.assertEqual("consumer-plan", plan["kind"])
+        self.assertEqual(1, plan["schema"])
+        self.assertEqual(self._digest(plan), plan["plan_sha256"])
+        self.assertEqual(plan, self._plan(self._pr()))
+        self.assertEqual(plan, self._verify(plan, self._pr()))
+
+    def test_retained_plan_cannot_be_weakened_or_reused_for_another_event(self):
+        event = self._pr(draft=False)
+        plan = self._plan(event)
+        weakened = copy.deepcopy(plan)
+        weakened["host_checks"]["include"] = [{"project": "lib"}]
+        with self.assertRaisesRegex(ConfigError, "digest mismatch"):
+            self._verify(weakened, event)
+        weakened["plan_sha256"] = self._digest(weakened)
+        with self.assertRaisesRegex(ConfigError, "differs from exact event"):
+            self._verify(weakened, event)
+        with self.assertRaisesRegex(ConfigError, "differs from exact event"):
+            self._verify(plan, self._pr())
+        self._git("checkout", "--detach", self.base)
+        with self.assertRaises(ConfigError):
+            self._verify(plan, event)
+
+    def test_ignored_untracked_module_metadata_is_rejected(self):
+        self._ignore("modules/hidden/")
+        hidden = self.root / "modules/hidden"
+        hidden.mkdir()
+        (hidden / "ci.yml").write_text(
+            "schema: 1\nid: hidden\nkind: python\n", encoding="utf-8")
+        (hidden / "pyproject.toml").write_text(
+            '[project]\nname = "hidden"\nversion = "0.1.0"\n', encoding="utf-8")
+        self.assertEqual("", self._git("status", "--porcelain"))
+        with self.assertRaisesRegex(ConfigError, "module configuration inventory"):
+            self._plan(self._pr())
+
+    def test_missing_tracked_module_metadata_is_rejected(self):
+        path = "modules/release/ci.yml"
+        self._git("update-index", "--skip-worktree", path)
+        (self.root / path).unlink()
+        self.assertEqual("", self._git("status", "--porcelain"))
+        with self.assertRaisesRegex(ConfigError, "module configuration inventory"):
+            self._plan(self._pr())
+
+    def test_ignored_untracked_project_configuration_is_rejected(self):
+        path = "fixtures/tool/root/build.yml"
+        original = (self.root / path).read_bytes()
+        self._git("rm", path)
+        changed = self._commit("remove required configuration")
+        self._ignore(path)
+        (self.root / path).write_bytes(original)
+        self.assertEqual("", self._git("status", "--porcelain"))
+        event = {"repository": {"id": REPOSITORY_ID}, "ref": "refs/heads/dev",
+                 "before": self.head, "after": changed}
+        with self.assertRaisesRegex(ConfigError, "not a tracked regular file"):
+            ci.plan_consumer(self.root, "push", event, event_sha=changed,
+                             repository_id=REPOSITORY_ID, source_ref="refs/heads/dev")
+
+    def test_configuration_modified_but_hidden_from_status_is_rejected(self):
+        path = "fixtures/tool/root/build.yml"
+        self._git("update-index", "--assume-unchanged", path)
+        target = self.root / path
+        original = target.read_bytes()
+        changed = original.replace(b"test", b"jobx")
+        self.assertNotEqual(original, changed)
+        self.assertEqual(len(original), len(changed))
+        target.write_bytes(changed)
+        self.assertEqual("", self._git("status", "--porcelain"))
+        with self.assertRaisesRegex(ConfigError, "differs from committed source"):
+            self._plan(self._pr())
+
+    def _verify(self, plan, event):
+        return ci.verify_consumer_plan(
+            self.root, plan, "pull_request", event, event_sha=self.merge,
+            repository_id=REPOSITORY_ID, source_ref=PR_REF)
+
+    def _digest(self, plan):
+        data = {key: value for key, value in plan.items() if key != "plan_sha256"}
+        return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":"),
+                                         allow_nan=False).encode()).hexdigest()
+
+    def _ignore(self, path):
+        with (self.root / ".git/info/exclude").open("a", encoding="utf-8") as stream:
+            stream.write(f"\n/{path}\n")
 
     def _assert_full(self, result):
         self.assertEqual("full", result["scope"])

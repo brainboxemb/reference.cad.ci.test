@@ -107,8 +107,11 @@ Copy the actual aggregate fixture configuration, product roots and installed sha
 | Reference-local issue to main | Allowed only by explicit reference-local route policy |
 | Dirty configuration or unsupported declared branch roles | Reject the composed plan |
 | Hosted CLI | Same composed result for a valid event; invalid route exits nonzero and emits no plan |
+| Configuration identity | Exact root, declared project ci/build files and all shared module ci/pyproject files, including excluded owners; independently calculate SHA-256 from Git bytes. |
+| Hidden or incomplete configuration | Reject ignored/untracked extra module metadata, ignored/untracked required project config, missing tracked module config and modified config hidden from Git status. |
+| Retained plan verification | Unchanged source/event/config reproduces the same canonical digest; altered selection or request with unchanged or recalculated digest fails; a different checkout or event fails. |
 
-The tests use the exact committed source SHA and compare the selected and excluded IDs and scope reasons. The full-snapshot plan is read-only, not evidence that tests passed or that a merge is authorized. Do not enable actual hosted execution in this slice.
+The tests use the exact committed source SHA and compare the selected and excluded IDs and scope reasons. Compare the configuration mapping with independently enumerated fixture paths and Git blob bytes; compute the canonical JSON digest independently. Use real Git index flags and ignored files to exercise cases where ordinary status alone is insufficient. The full-snapshot plan is read-only, not evidence that tests passed or that a merge is authorized. Do not enable actual hosted execution in this slice.
 
 ## Acceptance and timing
 Baseline runs the four finite scenarios on one runner (four Jobs, seven task receipts, six selected tasks). Measure installation separately from scenario planning, execution and verification. Retain the actual receipts and suite timing. Keep asynchronous LOG and repository-local tests separate. No reference release, product adoption or performance claim until the exact candidate has passed.
