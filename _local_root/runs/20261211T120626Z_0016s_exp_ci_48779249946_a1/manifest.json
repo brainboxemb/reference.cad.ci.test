@@ -1,0 +1,79 @@
+{
+  "attempt": 1,
+  "base_ref": null,
+  "base_sha": null,
+  "collector_revision": "00c8245d3f6d2e837a659a028908aa586022dbd1",
+  "completeness": "partial",
+  "conclusion": "success",
+  "context": "exp",
+  "diagnostic_artifact": {
+    "availability": "missing",
+    "basis": "github-api-run-link-name-and-creation-window",
+    "content_verified": false,
+    "kind": "acceptance-timing"
+  },
+  "display_name": "20261211T120626Z_0016s_exp_ci_48779249946_a1",
+  "event": "push",
+  "files": [
+    {
+      "path": "configuration.json",
+      "sha256": "2f51d7d2f1606dbbc520a4cf8c36405ca7cbcddb09c2de2f910cbb56d63af5cc",
+      "size": 109
+    },
+    {
+      "path": "decisions.json",
+      "sha256": "2f51d7d2f1606dbbc520a4cf8c36405ca7cbcddb09c2de2f910cbb56d63af5cc",
+      "size": 109
+    },
+    {
+      "path": "plan.json",
+      "sha256": "2f51d7d2f1606dbbc520a4cf8c36405ca7cbcddb09c2de2f910cbb56d63af5cc",
+      "size": 109
+    },
+    {
+      "path": "results.json",
+      "sha256": "2f8d2d7fa8535404dff92d7f08db6780677fed72e34311d07640fe6b7cf5e8ee",
+      "size": 333
+    },
+    {
+      "path": "summary.md",
+      "sha256": "59b055282172767110e44bdab5f46d6b7b08869c24c7ad8ef98a36bc07c615c1",
+      "size": 478
+    },
+    {
+      "path": "timing.json",
+      "sha256": "9c0760410f9309c7727a74577c8e11590d427acb0de3cd8e342077fdfb41a46b",
+      "size": 694
+    }
+  ],
+  "head_ref": null,
+  "head_sha": "438a42f3b76959cee4d6dd54caed7d703c736424",
+  "kind": "run-evidence",
+  "missing": [
+    "configuration",
+    "plan",
+    "decisions",
+    "producer-results",
+    "task-spans",
+    "tested-tree",
+    "workflow-revision",
+    "raw-log-observation",
+    "retained-raw-logs"
+  ],
+  "naming": {
+    "duration_basis": "completed_attempt_updated_at_proxy",
+    "timestamp_basis": "run_started_at"
+  },
+  "pr_association": null,
+  "pr_number": null,
+  "publication_profile": "github-observed-metadata-only",
+  "repository": "brainboxemb/reference.cad.ci.test",
+  "repository_id": 1491288517,
+  "run_id": 48779249946,
+  "run_url": "https://github.com/brainboxemb/reference.cad.ci.test/actions/runs/48779249946/attempts/1",
+  "schema": 1,
+  "scope": "exp",
+  "tested_tree": null,
+  "workflow": "ci",
+  "workflow_path": ".github/workflows/ci.yml"
+}
