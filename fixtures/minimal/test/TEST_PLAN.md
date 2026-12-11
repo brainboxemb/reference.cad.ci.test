@@ -147,6 +147,8 @@ Using the actual installed consumer planner and disposable Git histories, retain
 | Exact synthetic merge checkout | Compare with event target, not head or merge base. |
 | Missing target object, non-PR event, or modified retained plan | Reject; no product process. |
 
+The same `review_consumer_policy` action (Python and hosted-context CLI) reports the complete sorted union of declared durable paths with regular blob IDs and modes, not file contents. Independently obtain expected blob IDs and modes from Git. Verify unchanged metadata, ordinary build-only requests, multiple modified files, additions and removals, and removal or relocation of a declared project/module root even when the previous files remain tracked. Missing/invalid target root or required target metadata rejects review. A changed review is successful inspection only: the existing execution gate still rejects it. A modified retained plan or mismatched event cannot be reviewed. Assert no setup/process or output-file creation.
+
 The pilot compares committed metadata, not arbitrary test contents. Changes to trusted workflow implementation, approval of durable policy changes and push/manual execution require separate design and verification.
 
 ## Isolated consumer execution
