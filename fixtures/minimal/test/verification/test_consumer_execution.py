@@ -25,6 +25,87 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.output = Path(folder.name) / "run"
 
+    def test_permanent_events_execute_full_scope_and_verify_completed_result(self):
+        for event_name, branch, before in (
+                ("push", "main", self.base),
+                ("push", "dev", "0" * 40),
+                ("push", "exp", self.head),
+                ("workflow_dispatch", "main", None),
+                ("workflow_dispatch", "dev", None),
+                ("workflow_dispatch", "exp", None)):
+            with self.subTest(event=event_name, branch=branch):
+                event, inputs = self._permanent_event(event_name, branch, before)
+                plan = ci.plan_consumer(self.root, event_name, event, **inputs)
+                self.assertEqual("full", plan["scope"])
+                expected_paths = ["ci.yml"]
+                expected_paths.extend(f"fixtures/{name}/root/ci.yml"
+                                      for name in ("lib", "tool", "cad", "minimal"))
+                for name in MODULES:
+                    expected_paths.extend(f"modules/{name}/{file}"
+                                          for file in ("ci.yml", "pyproject.toml"))
+                expected_policy = {"target_sha": None, "source_sha": self.head,
+                                   "basis": "permanent-event",
+                                   "plan_sha256": plan["plan_sha256"],
+                                   "verified_paths": sorted(expected_paths)}
+                self.assertEqual(expected_policy, ci.verify_consumer_policy(
+                    self.root, plan, event_name, event, **inputs))
+                self.assertEqual([{"module": name} for name in MODULES],
+                                 plan["modules"]["include"])
+                self.assertEqual([{"project": "lib"}, {"project": "tool"}],
+                                 plan["host_checks"]["include"])
+                output = self.output.parent / f"{event_name}-{branch}"
+                original = runner.execute_python_tests
+
+                def execute(source, tests, *, cwd):
+                    if cwd != self.root:
+                        original(source, tests, cwd=cwd)
+
+                with patch.object(runner, "install_dependencies", autospec=True) as setup, \
+                        patch.object(runner, "execute_python_tests", autospec=True,
+                                     side_effect=execute) as run:
+                    result = ci.run_consumer(self.root, plan, event_name, event,
+                                             output=output, **inputs)
+                setup.assert_called_once_with(("PyYAML==6.0.2",))
+                self.assertEqual(self._expected_calls(), [
+                    (call.args[0], call.args[1], call.kwargs["cwd"])
+                    for call in run.call_args_list])
+                self.output = output
+                self.assertEqual(expected_policy, self._read("policy.json"))
+                self.assertEqual(7, result["selected_count"])
+                rows = self._verify_results(plan, result, "success")
+                self.assertEqual("success", rows["project:lib:host-tests"]["status"])
+                self.assertEqual("success", rows["project:tool:host-tests"]["status"])
+                with patch.object(runner, "execute_python_tests", autospec=True) as run:
+                    self.assertEqual(result, ci.verify_consumer_result(
+                        self.root, plan, event_name, event, output=output, **inputs))
+                run.assert_not_called()
+
+    def test_permanent_event_cannot_reuse_plan_or_bypass_pr_policy(self):
+        event, inputs = self._permanent_event("push", "dev", self.base)
+        plan = ci.plan_consumer(self.root, "push", event, **inputs)
+        with patch.object(runner, "install_dependencies", autospec=True) as setup, \
+                patch.object(runner, "execute_python_tests", autospec=True) as run:
+            for name, other, context in (
+                    ("workflow_dispatch", {"repository": {"id": REPOSITORY_ID},
+                                           "ref": "dev"}, inputs),
+                    ("push", {**event, "ref": "refs/heads/main"},
+                     {**inputs, "source_ref": "refs/heads/main"}),
+                    ("push", {**event, "ref": "refs/heads/issue/work"},
+                     {**inputs, "source_ref": "refs/heads/issue/work"}),
+                    ("push", {**event, "after": self.base}, inputs)):
+                with self.subTest(name=name, context=context), self.assertRaises(ConfigError):
+                    ci.run_consumer(self.root, plan, name, other, output=self.output,
+                                    **context)
+            with self.assertRaises(ConfigError):
+                ci.run_consumer(self.root, plan, "pull_request", self._pr(),
+                                event_sha=self.merge, repository_id=REPOSITORY_ID,
+                                source_ref=PR_REF, output=self.output)
+            with self.assertRaisesRegex(ConfigError, "requires a pull request"):
+                ci.review_consumer_policy(self.root, plan, "push", event, **inputs)
+        setup.assert_not_called()
+        run.assert_not_called()
+        self.assertFalse(self.output.exists())
+
     def test_focused_library_executes_real_tests_and_retains_exclusions(self):
         event = self._pr()
         plan = self._plan(event)
@@ -527,6 +608,15 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
                         self._run(plan, event)
                 run.assert_called_once()
                 self.assertFalse((self.output / "consumer-result.json").exists())
+
+    def _permanent_event(self, name, branch, before):
+        ref = f"refs/heads/{branch}"
+        event = {"repository": {"id": REPOSITORY_ID},
+                 "ref": ref if name == "push" else branch}
+        if name == "push":
+            event.update(before=before, after=self.head)
+        return event, {"event_sha": self.head, "repository_id": REPOSITORY_ID,
+                       "source_ref": ref}
 
     def _verify_completed(self, plan, event):
         return ci.verify_consumer_result(

@@ -147,11 +147,11 @@ Using the actual installed consumer planner and disposable Git histories, retain
 | Module watch/impact or pyproject changed | Reject changed durable policy. |
 | Divergent target policy with head checkout | Reject even when the candidate agrees with the older merge base. |
 | Exact synthetic merge checkout | Compare with event target, not head or merge base. |
-| Missing target object, non-PR event, or modified retained plan | Reject; no product process. |
+| Missing target object or modified retained PR plan | Reject; no product process. PR review rejects non-PR events. |
 
 The same `review_consumer_policy` action (Python and hosted-context CLI) reports the complete sorted union of declared durable paths with regular blob IDs and modes, not file contents. Independently obtain expected blob IDs and modes from Git. Verify unchanged metadata, ordinary build-only requests, multiple modified files, additions and removals, and removal or relocation of a declared project/module root even when the previous files remain tracked. Missing/invalid target root or required target metadata rejects review. A changed review is successful inspection only: the existing execution gate still rejects it. A modified retained plan or mismatched event cannot be reviewed. Assert no setup/process or output-file creation.
 
-The pilot compares committed metadata, not arbitrary test contents. Changes to trusted workflow implementation, approval of durable policy changes and push/manual execution require separate design and verification.
+The pilot compares committed metadata, not arbitrary test contents. Changes to trusted workflow implementation and approval of durable PR policy changes require separate design and verification.
 
 ## Isolated consumer execution
 
@@ -161,6 +161,7 @@ Use the installed top-level `run_consumer` entrypoint on the same real aggregate
 
 | Case | Expected |
 | --- | --- |
+| Permanent branch events | Full retained scope on main/dev/exp for push and manual dispatch, including missing/empty comparison and stale requests. Permanent policy receipt binds exact source, has null target and explicit basis. Actual host subprocesses and controlled module/setup boundaries; verify result with the same event, reject reuse across events/refs and invalid routes before setup. PR changed-policy rejection remains intact. |
 | Focused library change | Real library unittest subprocess passes; no other processes or module setup; excluded receipts retained. |
 | Focused failing library source | Real unittest exit failure, failed receipt and aggregate failure. |
 | Focused module-test change | Execute only that actual module's tests, with module source and checkout root. |

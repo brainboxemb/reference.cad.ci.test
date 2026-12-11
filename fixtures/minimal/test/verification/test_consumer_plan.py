@@ -475,14 +475,14 @@ class ConsumerPlanAcceptance(ConsumerFixture, unittest.TestCase):
         with self.assertRaisesRegex(ConfigError, "cannot read committed configuration inventory"):
             self._policy(plan, event)
 
-    def test_policy_gate_rejects_non_pr_and_tampered_plan(self):
+    def test_pr_review_rejects_non_pr_and_policy_gate_rejects_tampered_plan(self):
         event = self._pr()
         plan = self._plan(event)
         plan["scope"] = "full"
         with self.assertRaisesRegex(ConfigError, "digest mismatch"):
             self._policy(plan, event)
         with self.assertRaisesRegex(ConfigError, "requires a pull request"):
-            ci.verify_consumer_policy(self.root, plan, "workflow_dispatch", {},
+            ci.review_consumer_policy(self.root, plan, "workflow_dispatch", {},
                                       event_sha=self.head, repository_id=REPOSITORY_ID,
                                       source_ref="refs/heads/dev")
 
