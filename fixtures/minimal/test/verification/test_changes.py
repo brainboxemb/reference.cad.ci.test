@@ -143,6 +143,138 @@ class ChangePlanningTests(unittest.TestCase):
             self.assertEqual(expected, actual["change_entries"])
             self.assertEqual(expected, actual["changed_paths"])
 
+    def test_regular_first_parent_uses_complete_verified_entries_without_path_policy(self):
+        self._git("checkout", "--detach", self.head)
+        (self.root / "docs/note.md").write_text("revised\n", encoding="utf-8")
+        (self.root / "docs/changes").mkdir()
+        (self.root / "docs/changes/0001-fixture.md").write_text("new\n", encoding="utf-8")
+        after = self._commit("regular narrative change")
+        event = self._push(self.head, after)
+        baseline = self._plan("push", event, after, BRANCH_REF, change_entries=True)
+        self.assertNotIn("regular_first_parent", baseline)
+        actual = self._plan("push", event, after, BRANCH_REF, change_entries=True,
+                            regular_first_parent=True)
+        self.assertEqual({"eligible": True, "reason": "REGULAR_FIRST_PARENT_CHANGES"},
+                         actual.pop("regular_first_parent"))
+        self.assertEqual(baseline, actual)
+        self.assertEqual([
+            {"path": "docs/changes/0001-fixture.md", "status": "A",
+             "old_mode": "000000", "new_mode": "100644"},
+            {"path": "docs/note.md", "status": "M",
+             "old_mode": "100644", "new_mode": "100644"},
+        ], actual["change_entries"])
+
+        # The common gate does not decide which regular files are narrative.
+        (self.root / "source.rs").write_text("// source\n", encoding="utf-8")
+        (self.root / "docs/user_manual.md").write_text("manual\n", encoding="utf-8")
+        latest = self._commit("regular product and package files")
+        actual = self._plan("push", self._push(after, latest), latest, BRANCH_REF,
+                            change_entries=True, regular_first_parent=True)
+        self.assertEqual({"eligible": True, "reason": "REGULAR_FIRST_PARENT_CHANGES"},
+                         actual["regular_first_parent"])
+        self.assertEqual(["docs/user_manual.md", "source.rs"], actual["changed_paths"])
+        stale = self._plan("push", self._push(self.head, latest), latest, BRANCH_REF,
+                           change_entries=True, regular_first_parent=True)
+        self.assertEqual({"eligible": False, "reason": "COMPARISON_BASE_NOT_FIRST_PARENT"},
+                         stale["regular_first_parent"])
+        self.assertEqual(4, len(stale["change_entries"]))
+
+    def test_regular_first_parent_refuses_empty_unavailable_and_nonregular_changes(self):
+        cases = ((self.base, self.head, "NON_REGULAR_CHANGE"),
+                 (self.head, self.empty, "EMPTY_COMPARISON"),
+                 ("f" * 40, self.head, "COMPARISON_UNAVAILABLE"),
+                 (self.target, self.head, "COMPARISON_UNAVAILABLE"))
+        for before, after, reason in cases:
+            with self.subTest(before=before, after=after):
+                self._git("checkout", "--detach", after)
+                event = self._push(before, after)
+                actual = self._plan("push", event, after, BRANCH_REF,
+                                    change_entries=True, regular_first_parent=True)
+                self.assertEqual({"eligible": False, "reason": reason},
+                                 actual.pop("regular_first_parent"))
+                self.assertEqual(self._plan("push", event, after, BRANCH_REF,
+                                            change_entries=True), actual)
+
+        for variant in ("deletion", "rename", "executable", "symlink", "gitlink"):
+            with self.subTest(variant=variant):
+                self._git("checkout", "--detach", self.head)
+                path = self.root / "docs/note.md"
+                if variant == "deletion":
+                    path.unlink()
+                elif variant == "rename":
+                    self._git("mv", "docs/note.md", "docs/renamed.md")
+                elif variant == "executable":
+                    path.chmod(0o755)
+                elif variant == "symlink":
+                    path.unlink()
+                    path.symlink_to("../target-only.txt")
+                else:
+                    self._git("update-index", "--add", "--cacheinfo",
+                              f"160000,{self.base},dependency")
+                if variant == "gitlink":
+                    self._git("commit", "-m", variant)
+                    after = self._git("rev-parse", "HEAD")
+                else:
+                    after = self._commit(variant)
+                actual = self._plan("push", self._push(self.head, after), after,
+                                    BRANCH_REF, change_entries=True,
+                                    regular_first_parent=True)
+                self.assertEqual({"eligible": False, "reason": "NON_REGULAR_CHANGE"},
+                                 actual["regular_first_parent"])
+
+    def test_regular_first_parent_pr_requires_exact_event_target_not_merge_base(self):
+        self._git("checkout", "--detach", self.base)
+        (self.root / "README.md").write_text("note\n", encoding="utf-8")
+        head = self._commit("regular candidate note")
+        self._git("checkout", "--detach", self.target)
+        self._git("merge", "--no-ff", "--no-edit", head)
+        merge = self._git("rev-parse", "HEAD")
+        event = self._pr()
+        event["pull_request"]["head"]["sha"] = head
+        event["before"] = self.base
+        options = {"change_entries": True, "draft_feedback": True,
+                   "regular_first_parent": True}
+        merged = self._plan("pull_request", event, merge, PR_REF, **options)
+        self.assertEqual({"eligible": True, "reason": "REGULAR_FIRST_PARENT_CHANGES"},
+                         merged["regular_first_parent"])
+        self.assertEqual(self.target, merged["comparison_base"])
+        self.assertEqual(["README.md"], merged["changed_paths"])
+        self.assertEqual(["README.md"], merged["draft_comparison"]["changed_paths"])
+        self._git("checkout", "--detach", head)
+        candidate = self._plan("pull_request", event, merge, PR_REF, **options)
+        self.assertEqual({"eligible": False, "reason": "PR_TARGET_NOT_COMPARISON_BASE"},
+                         candidate["regular_first_parent"])
+        self.assertEqual(self.base, candidate["comparison_base"])
+        self.assertEqual(["README.md"], candidate["changed_paths"])
+
+    def test_regular_first_parent_hosted_cli_and_invalid_requests(self):
+        self._git("checkout", "--detach", self.head)
+        event = self._push(self.base, self.head)
+        with tempfile.TemporaryDirectory() as tmp:
+            event_path = Path(tmp) / "event.json"
+            event_path.write_text(json.dumps(event), encoding="utf-8")
+            env = dict(os.environ, GITHUB_EVENT_PATH=str(event_path),
+                       GITHUB_EVENT_NAME="push", GITHUB_SHA=self.head,
+                       GITHUB_REPOSITORY_ID=str(REPOSITORY_ID), GITHUB_REF=BRANCH_REF,
+                       PYTHONPATH=str(CONSUMER / "modules/ci/src"))
+            command = [sys.executable, "-m", "cad_reference_ci.ci",
+                       "--root", str(self.root)]
+            actual = json.loads(subprocess.check_output(
+                command + ["--plan-changes", "--change-entries", "--regular-first-parent"],
+                env=env, text=True))
+            self.assertEqual(self._plan("push", event, self.head, BRANCH_REF,
+                                        change_entries=True, regular_first_parent=True), actual)
+            for args in (["--plan-changes", "--regular-first-parent"],
+                         ["--plan-consumer", "--regular-first-parent"]):
+                with self.subTest(args=args):
+                    result = subprocess.run(command + args, env=env, text=True,
+                                            capture_output=True, check=False)
+                    self.assertNotEqual(0, result.returncode)
+                    self.assertEqual("", result.stdout)
+                    self.assertIn("requires --plan-changes and --change-entries", result.stderr)
+        with self.assertRaises(ConfigError):
+            self._plan("push", event, self.head, BRANCH_REF, regular_first_parent=True)
+
     def test_unavailable_history_is_not_an_empty_diff(self):
         self._git("checkout", "--detach", self.head)
         for before, reason in ((None, "PUSH_BEFORE_UNAVAILABLE"),
