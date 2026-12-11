@@ -5,6 +5,7 @@
   "modules/ci/pyproject.toml",
   "modules/ci/src/cad_reference_ci/__init__.py",
   "modules/ci/src/cad_reference_ci/__main__.py",
+  "modules/ci/src/cad_reference_ci/changes.py",
   "modules/ci/src/cad_reference_ci/ci.py",
   "modules/ci/src/cad_reference_ci/items.py",
   "modules/ci/src/cad_reference_ci/jobs.py",

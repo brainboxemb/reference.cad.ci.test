@@ -38,6 +38,23 @@ The local sequence test requests three selected calls to the same test and one u
 
 The Scenario YAML files are the exact inputs and expectations. [scenario.py](scenario.py) calls the installed top-level CI entrypoint and independently verifies Job identity, selected tasks, plan digest, receipts and actual exit status. [test_scenarios.py](verification/test_scenarios.py) checks the installed roots, the same-Job input changes, ordered mock responses and a process-start error. The four real-process baseline cases are executed once by the suite; cancellation planning is checked without waiting. Actual cancellation is a separate lifecycle test.
 
+## Event and change evidence
+
+Run the installed `cad_reference_ci.ci.plan_changes` entrypoint against a disposable Git repository created by independent verification. Create a base commit, diverging base and PR commits, a real two-parent merge, a rename from executable YAML to Markdown, a deleted test and an empty commit. Supply the actual commit IDs in small GitHub-shaped event payloads, with a fixed test repository ID and branch refs. Expected paths are specified independently from the diff command. Patch the installed product test process boundary and assert zero calls for every case; Git commands run for real. Verify the import origin is the installed minimal consumer.
+
+| Case | Expected |
+| --- | --- |
+| PR head (diverged base) | Exact checkout; source/target identities and draft state; only PR changes from merge base, not target-only changes. |
+| PR merge checkout | Ordered base/head parents match; exact tested merge SHA and base-to-merge paths. |
+| PR merge with swapped or wrong parent identity; unrelated checkout | Reject before product execution. |
+| Push with rename and deletion | Both rename paths and deleted file appear; correct before/after comparison. |
+| Push with zero/missing/non-ancestor before; valid checkout | Unavailable comparison, never empty paths. |
+| Empty commit push | Verified empty changed paths. |
+| Manual branch dispatch | Exact source identity; unavailable comparison. |
+| Invalid repository ID, branch, event or push after | Reject; no product process. |
+
+These cases cover the source/changed-path portion of CI-01 and CI-03 only. They do not prove route eligibility, branch-local scope, documentation-only exclusion or product selection. Keep the existing scenario and output verification unchanged.
+
 ## Acceptance and timing
 Baseline runs the four finite scenarios on one runner (four Jobs, seven task receipts, six selected tasks). Measure installation separately from scenario planning, execution and verification. Retain the actual receipts and suite timing. Keep asynchronous LOG and repository-local tests separate. No reference release, product adoption or performance claim until the exact candidate has passed.
 

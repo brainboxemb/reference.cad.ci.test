@@ -108,6 +108,8 @@ def main():
         print(f"Fixture reference installation (four roots): {perf_counter() - started:.3f} s", flush=True)
         tests("test_scenarios.py", directory="fixtures/minimal/test/verification",
               pythonpath=("fixtures/minimal/root/modules/ci/src",))
+        tests("test_changes.py", directory="fixtures/minimal/test/verification",
+              pythonpath=("fixtures/minimal/root/modules/ci/src",))
         for fixture in ("lib", "tool", "cad", "minimal"):
             python("-m", "cad_reference_ci.ci", "--projects", "--scope", "test",
                    "--evidence", "build/host-plan.json", cwd=ROOT / "fixtures" / fixture / "root",

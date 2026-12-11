@@ -1,0 +1,189 @@
+"""Verify installed CI change evidence against independent real Git histories."""
+
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from cad_reference_ci import ci, runner
+from cad_reference_ci.roots import ConfigError
+
+
+CONSUMER = Path(__file__).resolve().parents[2] / "root"
+REPOSITORY_ID = 101
+PR_REF = "refs/pull/7/merge"
+BRANCH_REF = "refs/heads/dev"
+EXPECTED_PATHS = ["config.yml", "docs/note.md", "obsolete.py"]
+
+
+class ChangePlanningTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self._git("init", "-b", "main")
+        self._git("config", "user.name", "CI Test")
+        self._git("config", "user.email", "ci@example.invalid")
+        (self.root / "config.yml").write_text("schema: 1\n", encoding="utf-8")
+        (self.root / "obsolete.py").write_text("pass\n", encoding="utf-8")
+        self.base = self._commit("initial")
+        self._git("checkout", "-b", "issue/changes")
+        (self.root / "docs").mkdir()
+        self._git("mv", "config.yml", "docs/note.md")
+        self._git("rm", "obsolete.py")
+        self.head = self._commit("rename and delete")
+        self._git("checkout", "main")
+        (self.root / "target-only.txt").write_text("target\n", encoding="utf-8")
+        self.target = self._commit("target-only change")
+        self._git("merge", "--no-ff", "--no-edit", self.head)
+        self.merge = self._git("rev-parse", "HEAD")
+        self._git("checkout", "--detach", self.head)
+        self._git("commit", "--allow-empty", "-m", "empty")
+        self.empty = self._git("rev-parse", "HEAD")
+        for boundary in ("execute_python_tests", "install_dependencies"):
+            patcher = patch.object(runner, boundary, autospec=True)
+            mock = patcher.start()
+            self.addCleanup(patcher.stop)
+            self.addCleanup(mock.assert_not_called)
+
+    def test_installed_import_origin(self):
+        self.assertTrue(Path(ci.__file__).resolve().is_relative_to(
+            CONSUMER / "modules/ci/src"))
+
+    def test_diverged_pr_head_uses_unique_merge_base(self):
+        self._git("checkout", "--detach", self.head)
+        actual = self._plan("pull_request", self._pr(), self.merge, PR_REF)
+        self.assertEqual({
+            "event": "pull_request", "action": "synchronize",
+            "repository_id": REPOSITORY_ID, "source_repository_id": REPOSITORY_ID,
+            "source_branch": "issue/changes", "target_branch": "dev", "draft": True,
+            "event_sha": self.merge, "checkout_sha": self.head,
+            "source_sha": self.head, "target_sha": self.target,
+            "comparison_base": self.base, "comparison_head": self.head,
+            "changed_paths": EXPECTED_PATHS, "comparison_reason": "PR_HEAD_MERGE_BASE",
+        }, actual)
+
+    def test_exact_merge_checkout_uses_ordered_parents(self):
+        self._git("checkout", "--detach", self.merge)
+        event = self._pr()
+        event["action"] = "ready_for_review"
+        event["pull_request"]["draft"] = False
+        actual = self._plan("pull_request", event, self.merge, PR_REF)
+        self.assertEqual(self.merge, actual["checkout_sha"])
+        self.assertEqual(self.head, actual["source_sha"])
+        self.assertEqual(self.target, actual["comparison_base"])
+        self.assertEqual(self.merge, actual["comparison_head"])
+        self.assertEqual(EXPECTED_PATHS, actual["changed_paths"])
+        self.assertEqual("PR_MERGE_PARENTS", actual["comparison_reason"])
+        self.assertFalse(actual["draft"])
+
+    def test_wrong_merge_parents_and_unrelated_checkout_rejected(self):
+        self._git("checkout", "--detach", self.merge)
+        event = self._pr()
+        event["pull_request"]["base"]["sha"] = self.base
+        with self.assertRaisesRegex(ConfigError, "merge parents"):
+            self._plan("pull_request", event, self.merge, PR_REF)
+        event = self._pr()
+        event["pull_request"]["head"]["sha"] = self.target
+        event["pull_request"]["base"]["sha"] = self.head
+        with self.assertRaisesRegex(ConfigError, "merge parents"):
+            self._plan("pull_request", event, self.merge, PR_REF)
+        self._git("checkout", "--detach", self.empty)
+        with self.assertRaisesRegex(ConfigError, "checkout does not match"):
+            self._plan("pull_request", self._pr(), self.merge, PR_REF)
+
+    def test_push_rename_delete_and_empty_commit(self):
+        self._git("checkout", "--detach", self.head)
+        actual = self._plan("push", self._push(self.base, self.head), self.head, BRANCH_REF)
+        self.assertEqual(EXPECTED_PATHS, actual["changed_paths"])
+        self.assertEqual(self.base, actual["comparison_base"])
+        self.assertEqual(self.head, actual["comparison_head"])
+        self.assertEqual("PUSH_ANCESTOR", actual["comparison_reason"])
+        self._git("checkout", "--detach", self.empty)
+        actual = self._plan("push", self._push(self.head, self.empty), self.empty, BRANCH_REF)
+        self.assertEqual([], actual["changed_paths"])
+        self.assertEqual("PUSH_ANCESTOR", actual["comparison_reason"])
+
+    def test_unavailable_history_is_not_an_empty_diff(self):
+        self._git("checkout", "--detach", self.head)
+        for before, reason in ((None, "PUSH_BEFORE_UNAVAILABLE"),
+                               ("0" * 40, "PUSH_BEFORE_UNAVAILABLE"),
+                               ("f" * 40, "PUSH_BEFORE_UNAVAILABLE"),
+                               (self.target, "PUSH_BEFORE_NOT_ANCESTOR")):
+            with self.subTest(before=before):
+                actual = self._plan("push", self._push(before, self.head),
+                                    self.head, BRANCH_REF)
+                self.assertIsNone(actual["changed_paths"])
+                self.assertEqual(reason, actual["comparison_reason"])
+        event = self._pr()
+        event["pull_request"]["base"]["sha"] = "f" * 40
+        actual = self._plan("pull_request", event, self.merge, PR_REF)
+        self.assertIsNone(actual["changed_paths"])
+        self.assertEqual("PR_MERGE_BASE_UNAVAILABLE", actual["comparison_reason"])
+
+    def test_manual_dispatch_has_no_implicit_comparison(self):
+        actual = self._plan("workflow_dispatch", {
+            "repository": {"id": REPOSITORY_ID}, "ref": "dev",
+        }, self.empty, BRANCH_REF)
+        self.assertEqual(self.empty, actual["checkout_sha"])
+        self.assertEqual("dev", actual["source_branch"])
+        self.assertIsNone(actual["changed_paths"])
+        self.assertEqual("MANUAL_DISPATCH", actual["comparison_reason"])
+
+    def test_invalid_events_rejected(self):
+        event = self._push(self.head, self.empty)
+        for key, value in (("after", self.head), ("ref", "refs/heads/main"),
+                           ("repository", {"id": 102})):
+            with self.subTest(key=key):
+                bad = dict(event, **{key: value})
+                with self.assertRaises(ConfigError):
+                    self._plan("push", bad, self.empty, BRANCH_REF)
+        with self.assertRaises(ConfigError):
+            self._plan("push", event, self.empty, "refs/heads/../dev")
+        with self.assertRaises(ConfigError):
+            self._plan("schedule", event, self.empty, BRANCH_REF)
+        with self.assertRaises(ConfigError):
+            self._plan("push", event, self.head, BRANCH_REF)
+
+    def test_foreign_pr_source_identity_is_preserved_not_authorized(self):
+        self._git("checkout", "--detach", self.head)
+        event = self._pr()
+        event["pull_request"]["head"]["repo"]["id"] = 102
+        actual = self._plan("pull_request", event, self.merge, PR_REF)
+        self.assertEqual(102, actual["source_repository_id"])
+        self.assertEqual(REPOSITORY_ID, actual["repository_id"])
+        self.assertEqual(EXPECTED_PATHS, actual["changed_paths"])
+        event["pull_request"]["base"]["repo"]["id"] = 102
+        with self.assertRaises(ConfigError):
+            self._plan("pull_request", event, self.merge, PR_REF)
+
+    def _plan(self, kind, event, sha, ref):
+        return ci.plan_changes(self.root, kind, event, event_sha=sha,
+                               repository_id=REPOSITORY_ID, source_ref=ref)
+
+    def _pr(self):
+        return {
+            "repository": {"id": REPOSITORY_ID}, "number": 7,
+            "action": "synchronize", "pull_request": {
+                "number": 7, "draft": True,
+                "head": {"ref": "issue/changes", "sha": self.head,
+                         "repo": {"id": REPOSITORY_ID}},
+                "base": {"ref": "dev", "sha": self.target,
+                         "repo": {"id": REPOSITORY_ID}},
+            },
+        }
+
+    def _push(self, before, after):
+        return {"repository": {"id": REPOSITORY_ID}, "ref": BRANCH_REF,
+                "before": before, "after": after}
+
+    def _commit(self, message):
+        self._git("add", "-A")
+        self._git("commit", "-m", message)
+        return self._git("rev-parse", "HEAD")
+
+    def _git(self, *args):
+        return subprocess.check_output(
+            ["git", "-C", str(self.root), *args], text=True,
+            stderr=subprocess.DEVNULL).strip()
