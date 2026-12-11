@@ -22,4 +22,5 @@ __pycache__/
 /fixtures/*/root/site/
 /fixtures/*/root/.github/
 /fixtures/*/root/.reference/
+/fixtures/*/root/build/
 /scenario-output/
