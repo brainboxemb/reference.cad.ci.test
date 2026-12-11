@@ -101,7 +101,7 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
         self.assertEqual("success", self._read("setup.json")["status"])
         self.assertEqual(plan["execution"]["dependencies"], self._read("setup.json")["dependencies"])
 
-    def test_shared_setup_failure_blocks_modules_but_not_host_checks(self):
+    def test_shared_setup_failure_blocks_only_dependent_owners(self):
         event = self._pr(draft=False)
         plan = self._plan(event)
         with patch.object(runner, "install_dependencies", autospec=True,
@@ -109,16 +109,39 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
                 patch.object(runner, "execute_python_tests", autospec=True) as run:
             result = self._run(plan, event)
         setup.assert_called_once_with(("PyYAML==6.0.2",))
-        self.assertEqual(self._expected_calls()[-2:], [
+        self.assertEqual(self._expected_calls()[2:], [
             (call.args[0], call.args[1], call.kwargs["cwd"])
             for call in run.call_args_list])
         rows = self._verify_results(plan, result, "failure")
         self.assertEqual(5, self._read("setup.json")["exit_code"])
-        for module in MODULES:
+        for module in ("branch-cleanup", "ci"):
             self.assertEqual("blocked", rows[f"module:{module}"]["status"])
             self.assertIsNone(rows[f"module:{module}"]["exit_code"])
+            self.assertEqual("MODULE_SETUP_FAILED", rows[f"module:{module}"]["result_reason"])
+        for module in ("merge-policy", "release", "run-evidence"):
+            self.assertEqual("success", rows[f"module:{module}"]["status"])
+            self.assertEqual(0, rows[f"module:{module}"]["exit_code"])
         for project in ("lib", "tool"):
             self.assertEqual("success", rows[f"project:{project}:host-tests"]["status"])
+
+    def test_focused_dependency_owner_sets_up_once_and_blocks_on_failure(self):
+        path = "modules/ci/tests/test_ci.py"
+        content = (self.root / path).read_text(encoding="utf-8")
+        plan, event = self._policy_candidate(
+            {path: content + "\n# focused module test change\n"}, draft=True, start=self.base)
+        self.assertEqual(["PyYAML==6.0.2"], plan["execution"]["dependencies"])
+        self.assertEqual([{"subject": "module:ci", "cwd": ".",
+                           "source": "modules/ci/src", "tests": "modules/ci/tests",
+                           "requires": ["module-setup"]}], plan["execution"]["checks"])
+        with patch.object(runner, "install_dependencies", autospec=True,
+                          side_effect=subprocess.CalledProcessError(5, ["pip"])) as setup, \
+                patch.object(runner, "execute_python_tests", autospec=True) as run:
+            result = self._run(plan, event)
+        setup.assert_called_once_with(("PyYAML==6.0.2",))
+        run.assert_not_called()
+        rows = self._verify_results(plan, result, "failure")
+        self.assertEqual("blocked", rows["module:ci"]["status"])
+        self.assertEqual(1, result["selected_count"])
 
     def test_empty_comparison_retains_exclusions_without_process_calls(self):
         plan, event = self._policy_candidate({}, draft=True, start=self.base)
@@ -165,8 +188,8 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
         event = self._pr(draft=False)
         plan = self._plan(event)
         # Verification may resolve once. Execution must use the verified data.
-        original = runner.selected_dependencies
-        with patch.object(runner, "selected_dependencies", wraps=original) as resolve, \
+        original = runner.resolve_dependencies
+        with patch.object(runner, "resolve_dependencies", wraps=original) as resolve, \
                 patch.object(runner, "install_dependencies", autospec=True) as setup, \
                 patch.object(runner, "execute_python_tests", autospec=True) as run:
             result = self._run(plan, event)

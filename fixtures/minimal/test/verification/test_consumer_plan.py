@@ -186,13 +186,15 @@ class ConsumerPlanAcceptance(ConsumerFixture, unittest.TestCase):
             self._verify(plan, event)
 
     def test_execution_inputs_are_resolved_in_the_retained_plan(self):
-        def check(subject, root, cwd):
+        def check(subject, root, cwd, requires=()):
             return {"subject": subject, "cwd": cwd,
-                    "source": root + "/src", "tests": root + "/tests"}
+                    "source": root + "/src", "tests": root + "/tests",
+                    "requires": list(requires)}
 
         lib = check("project:lib:host-tests", "fixtures/lib/root", "fixtures/lib/root")
         tool = check("project:tool:host-tests", "fixtures/tool/root", "fixtures/tool/root")
-        modules = [check(f"module:{name}", f"modules/{name}", ".")
+        modules = [check(f"module:{name}", f"modules/{name}", ".",
+                         ("module-setup",) if name in ("branch-cleanup", "ci") else ())
                    for name in MODULES]
         draft = self._plan(self._pr())
         self.assertEqual({"scheduler": "local", "fail_fast": False,
@@ -221,13 +223,15 @@ class ConsumerPlanAcceptance(ConsumerFixture, unittest.TestCase):
     def test_execution_inputs_cannot_be_changed_with_a_recomputed_digest(self):
         event = self._pr(draft=False)
         plan = self._plan(event)
-        for field in ("cwd", "source", "tests", "dependencies", "scheduler",
-                      "fail_fast", "order"):
+        for field in ("cwd", "source", "tests", "dependencies", "requires",
+                      "scheduler", "fail_fast", "order"):
             with self.subTest(field=field):
                 altered = copy.deepcopy(plan)
                 execution = altered["execution"]
                 if field in ("cwd", "source", "tests"):
                     execution["checks"][0][field] = "fixtures/tool/root"
+                elif field == "requires":
+                    execution["checks"][0][field] = []
                 elif field == "dependencies":
                     execution[field] = []
                 elif field == "scheduler":
