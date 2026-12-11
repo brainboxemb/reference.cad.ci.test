@@ -7,7 +7,6 @@ reference checkout. All other checks share the fixture and resolved reference.
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -75,43 +74,10 @@ def project_checks(revision):
     tests("test_multi_root.py", pythonpath=paths)
     tests("test_catalog_fixture.py", directory="fixtures/cad/test/verification")
     plan = ROOT / "log-producer/host-plan.json"
-    python("-m", "cad_reference_ci.project_checks", "plan", "--evidence", str(plan),
-           pythonpath=paths)
+    python("-m", "cad_reference_ci.ci", "--projects", "--scope", "test",
+           "--evidence", str(plan), pythonpath=paths)
     tests("test_host_plan.py", pythonpath=paths)
-    projects = json.loads(plan.read_text())["plan"]["include"]
-    # Preserve the existing isolated-output assertion for every project.
-    # Move verified output aside until the next project has run.
-    failures = []
-    with tempfile.TemporaryDirectory(prefix="ci-project-evidence-") as tmp:
-        saved = Path(tmp)
-        try:
-            for row in projects:
-                project = row["project"]
-                output = ROOT / "build/test"
-                try:
-                    python("-m", "cad_reference_ci.project_checks", "run",
-                           "--scope", "test", "--project", project, pythonpath=paths)
-                    tests("test_project_evidence.py", PROJECT_ID=project)
-                except subprocess.CalledProcessError:
-                    failures.append(project)
-                finally:
-                    if output.exists():
-                        shutil.move(str(output), str(saved / project))
-        finally:
-            for row in projects:
-                project = row["project"]
-                staged = saved / project
-                if staged.exists():
-                    output = ROOT / "build/test"
-                    output.mkdir(parents=True, exist_ok=True)
-                    # Preserve unexpected paths too; do not silently overwrite evidence.
-                    for child in staged.iterdir():
-                        target = output / child.name
-                        if target.exists():
-                            target = output / ("unexpected-" + project + "-" + child.name)
-                        shutil.move(str(child), str(target))
-    if failures:
-        raise RuntimeError("Project checks failed: " + ", ".join(failures))
+    tests("test_project_evidence.py", pythonpath=paths)
 
 
 def integrated_checks(revision):
