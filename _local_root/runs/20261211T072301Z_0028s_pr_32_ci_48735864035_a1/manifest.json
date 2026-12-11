@@ -1,0 +1,85 @@
+{
+  "attempt": 1,
+  "base_ref": null,
+  "base_sha": null,
+  "collector_revision": "00c8245d3f6d2e837a659a028908aa586022dbd1",
+  "completeness": "partial",
+  "conclusion": "success",
+  "context": "pr_32",
+  "diagnostic_artifact": {
+    "artifact_id": 16496641474,
+    "availability": "available",
+    "basis": "github-api-run-link-name-and-creation-window",
+    "content_verified": false,
+    "created_at": "2026-12-11T07:23:26Z",
+    "digest": "sha256:ae719e0acaca750713b32e429be57fd03e0c7782b049da1378533a5ef684a8dc",
+    "expires_at": "2027-03-11T07:23:01Z",
+    "kind": "acceptance-timing",
+    "size_in_bytes": 510
+  },
+  "display_name": "20261211T072301Z_0028s_pr_32_ci_48735864035_a1",
+  "event": "pull_request",
+  "files": [
+    {
+      "path": "configuration.json",
+      "sha256": "2f51d7d2f1606dbbc520a4cf8c36405ca7cbcddb09c2de2f910cbb56d63af5cc",
+      "size": 109
+    },
+    {
+      "path": "decisions.json",
+      "sha256": "2f51d7d2f1606dbbc520a4cf8c36405ca7cbcddb09c2de2f910cbb56d63af5cc",
+      "size": 109
+    },
+    {
+      "path": "plan.json",
+      "sha256": "2f51d7d2f1606dbbc520a4cf8c36405ca7cbcddb09c2de2f910cbb56d63af5cc",
+      "size": 109
+    },
+    {
+      "path": "results.json",
+      "sha256": "a7f24da625b26f2f65bc79bbf0a26a17462c2aae034e70e26278e27b437321d6",
+      "size": 333
+    },
+    {
+      "path": "summary.md",
+      "sha256": "862eff3f89c4021c64601f465467a819dec1caf68f36008aca13e53eb781bc71",
+      "size": 480
+    },
+    {
+      "path": "timing.json",
+      "sha256": "45b2aee8a110e029b7a7f27a720748041e838897b8dea079cfdd90c61d7d1d5f",
+      "size": 694
+    }
+  ],
+  "head_ref": null,
+  "head_sha": "d768c88d5f3b1bc343c73f89d23d4767674d4f50",
+  "kind": "run-evidence",
+  "missing": [
+    "configuration",
+    "plan",
+    "decisions",
+    "producer-results",
+    "task-spans",
+    "tested-tree",
+    "workflow-revision",
+    "original-pr-event-base",
+    "raw-log-observation",
+    "retained-raw-logs"
+  ],
+  "naming": {
+    "duration_basis": "completed_attempt_updated_at_proxy",
+    "timestamp_basis": "run_started_at"
+  },
+  "pr_association": null,
+  "pr_number": 32,
+  "publication_profile": "github-observed-metadata-only",
+  "repository": "brainboxemb/reference.cad.ci.test",
+  "repository_id": 1491288517,
+  "run_id": 48735864035,
+  "run_url": "https://github.com/brainboxemb/reference.cad.ci.test/actions/runs/48735864035/attempts/1",
+  "schema": 1,
+  "scope": null,
+  "tested_tree": null,
+  "workflow": "ci",
+  "workflow_path": ".github/workflows/ci.yml"
+}
