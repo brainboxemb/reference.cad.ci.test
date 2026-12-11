@@ -13,6 +13,7 @@
   "modules/ci/src/cad_reference_ci/jobs.py",
   "modules/ci/src/cad_reference_ci/module_checks.py",
   "modules/ci/src/cad_reference_ci/policy_checks.py",
+  "modules/ci/src/cad_reference_ci/profiles.py",
   "modules/ci/src/cad_reference_ci/project_checks.py",
   "modules/ci/src/cad_reference_ci/roots.py",
   "modules/ci/src/cad_reference_ci/runner.py",
