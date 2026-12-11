@@ -189,6 +189,10 @@ Use the installed top-level `run_consumer` entrypoint on the same real aggregate
 
 Independently read the retained plan, policy receipt, setup result, per-owner receipts and summary; check exact plan/source/target identities, selected and skipped IDs, exit codes, timing fields and aggregate status. Run the real focused checks separately from the ordered process mocks. The independent acceptance driver retains the actual successful focused library execution directory and a small source/reference identity record as a current-run artifact; do not copy mock results or expected values into that artifact. No new hosted workflow, publication or live cancellation claim.
 
+### Single hosted consumer invocation
+
+Run the installed reference's `--consumer --output <external-directory>` CLI from the same external trusted invocation used in the separate plan-file handoff. No request file is needed; the executor retains the verified plan before running any selected process. Use a disposable Git history with an unchanged-policy Draft and a real focused library test: compare the retained plan independently, verify success and failure exit status, and verify completed results through the existing independent verifier. Changed durable PR policy, invalid event context, existing output and conflicting CLI arguments must reject without creating or replacing results. Keep the existing separate plan/review/execute/verify interfaces. This is a workflow integration entrypoint only; it does not make candidate code or a candidate-controlled workflow trusted and does not activate a GitHub consumer workflow.
+
 ## Acceptance and timing
 Baseline runs the four finite scenarios on one runner (four Jobs, seven task receipts, six selected tasks). Measure installation separately from scenario planning, execution and verification. Retain the actual receipts and suite timing. Keep asynchronous LOG and repository-local tests separate. No reference release, product adoption or performance claim until the exact candidate has passed.
 
