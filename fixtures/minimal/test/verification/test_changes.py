@@ -215,6 +215,11 @@ class ChangePlanningTests(unittest.TestCase):
             self.assertEqual(EXPECTED_PATHS, actual["changed_paths"])
             self.assertEqual("PR_HEAD_MERGE_BASE", actual["comparison_reason"])
             self.assertEqual({path}, set(Path(tmp).iterdir()))
+            draft = json.loads(subprocess.check_output(
+                command + ["--draft-feedback"], env=env, text=True))
+            self.assertEqual(EXPECTED_PATHS, draft["changed_paths"])
+            self.assertEqual("DRAFT_BEFORE_UNAVAILABLE",
+                             draft["draft_comparison"]["comparison_reason"])
             for invalid in (dict(env, GITHUB_SHA="invalid"),
                             dict(env, GITHUB_REPOSITORY_ID="999")):
                 with self.subTest(env=invalid["GITHUB_SHA"]):
@@ -226,6 +231,70 @@ class ChangePlanningTests(unittest.TestCase):
                                     capture_output=True, check=False)
             self.assertNotEqual(0, result.returncode)
             self.assertEqual("", result.stdout)
+
+    def test_draft_incremental_preserves_complete_software_changes(self):
+        self._git("checkout", "--detach", self.head)
+        (self.root / "docs/note.md").write_text("later draft note\n", encoding="utf-8")
+        new_head = self._commit("draft documentation only")
+        self._git("checkout", "--detach", self.target)
+        self._git("merge", "--no-ff", "--no-edit", new_head)
+        new_merge = self._git("rev-parse", "HEAD")
+        self._git("checkout", "--detach", new_head)
+        event = self._pr()
+        event["pull_request"]["head"]["sha"] = new_head
+        event["before"] = self.head
+        actual = ci.plan_changes(self.root, "pull_request", event,
+                                 event_sha=new_merge, repository_id=REPOSITORY_ID,
+                                 source_ref=PR_REF, draft_feedback=True)
+        self.assertEqual(EXPECTED_PATHS, actual["changed_paths"])
+        self.assertEqual(self.base, actual["comparison_base"])
+        self.assertEqual({
+            "comparison_base": self.head, "comparison_head": new_head,
+            "changed_paths": ["docs/note.md"],
+            "comparison_reason": "PR_DRAFT_INCREMENTAL",
+        }, actual["draft_comparison"])
+        # The synthetic checkout must use the same head-to-head incremental comparison.
+        self._git("checkout", "--detach", new_merge)
+        merged = ci.plan_changes(self.root, "pull_request", event,
+                                 event_sha=new_merge, repository_id=REPOSITORY_ID,
+                                 source_ref=PR_REF, draft_feedback=True)
+        self.assertEqual(EXPECTED_PATHS, merged["changed_paths"])
+        self.assertEqual(actual["draft_comparison"], merged["draft_comparison"])
+        event["pull_request"]["draft"] = False
+        event["action"] = "ready_for_review"
+        ready = self._plan("pull_request", event, new_merge, PR_REF)
+        self.assertEqual(EXPECTED_PATHS, ready["changed_paths"])
+        self.assertNotIn("draft_comparison", ready)
+        with self.assertRaisesRegex(ConfigError, "draft feedback requires"):
+            ci.plan_changes(self.root, "pull_request", event,
+                            event_sha=new_merge, repository_id=REPOSITORY_ID,
+                            source_ref=PR_REF, draft_feedback=True)
+
+    def test_draft_previous_commit_unavailable_does_not_replace_complete_paths(self):
+        self._git("checkout", "--detach", self.head)
+        blob = self._git("hash-object", "docs/note.md")
+        for before in (None, "0" * 40, "f" * 40, blob):
+            with self.subTest(before=before):
+                event = dict(self._pr(), before=before)
+                actual = ci.plan_changes(self.root, "pull_request", event,
+                                         event_sha=self.merge, repository_id=REPOSITORY_ID,
+                                         source_ref=PR_REF, draft_feedback=True)
+                self.assertEqual(EXPECTED_PATHS, actual["changed_paths"])
+                self.assertIsNone(actual["draft_comparison"]["changed_paths"])
+                self.assertEqual("DRAFT_BEFORE_UNAVAILABLE",
+                                 actual["draft_comparison"]["comparison_reason"])
+        event = dict(self._pr(), action="opened", before=self.base)
+        actual = ci.plan_changes(self.root, "pull_request", event,
+                                 event_sha=self.merge, repository_id=REPOSITORY_ID,
+                                 source_ref=PR_REF, draft_feedback=True)
+        self.assertEqual(EXPECTED_PATHS, actual["changed_paths"])
+        self.assertIsNone(actual["draft_comparison"]["changed_paths"])
+        self.assertEqual("DRAFT_INCREMENTAL_NOT_APPLICABLE",
+                         actual["draft_comparison"]["comparison_reason"])
+        with self.assertRaises(ConfigError):
+            ci.plan_changes(self.root, "push", self._push(self.base, self.head),
+                            event_sha=self.head, repository_id=REPOSITORY_ID,
+                            source_ref=BRANCH_REF, draft_feedback=True)
 
     def _plan(self, kind, event, sha, ref):
         return ci.plan_changes(self.root, kind, event, event_sha=sha,
