@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import platform
 import subprocess
 import sys
 import tempfile
@@ -196,20 +197,24 @@ class ConsumerPlanAcceptance(ConsumerFixture, unittest.TestCase):
         modules = [check(f"module:{name}", f"modules/{name}", ".",
                          ("module-setup",) if name in ("branch-cleanup", "ci") else ())
                    for name in MODULES]
+        runtime = {"implementation": sys.implementation.name,
+                   "python_version": platform.python_version(),
+                   "cache_tag": sys.implementation.cache_tag,
+                   "platform": sys.platform, "machine": platform.machine()}
         draft = self._plan(self._pr())
         self.assertEqual({"scheduler": "local", "fail_fast": False,
-                          "dependencies": [], "checks": [lib]}, draft["execution"])
+                          "runtime": runtime, "dependencies": [], "checks": [lib]}, draft["execution"])
         ready = self._plan(self._pr(draft=False))
         self.assertEqual({"scheduler": "local", "fail_fast": False,
-                          "dependencies": ["PyYAML==6.0.2"],
+                          "runtime": runtime, "dependencies": ["PyYAML==6.0.2"],
                           "checks": modules + [lib, tool]}, ready["execution"])
         focused = self._variant(["modules/release/tests/test_snapshot.py"])
         self.assertEqual({"scheduler": "local", "fail_fast": False,
-                          "dependencies": [], "checks": [modules[3]]},
+                          "runtime": runtime, "dependencies": [], "checks": [modules[3]]},
                          focused["execution"])
         empty, _ = self._policy_candidate({}, draft=True, start=self.base)
         self.assertEqual({"scheduler": "local", "fail_fast": False,
-                          "dependencies": [], "checks": []}, empty["execution"])
+                          "runtime": runtime, "dependencies": [], "checks": []}, empty["execution"])
 
     def test_malformed_dependency_request_rejects_planning(self):
         path = "modules/release/pyproject.toml"
@@ -224,7 +229,7 @@ class ConsumerPlanAcceptance(ConsumerFixture, unittest.TestCase):
         event = self._pr(draft=False)
         plan = self._plan(event)
         for field in ("cwd", "source", "tests", "dependencies", "requires",
-                      "scheduler", "fail_fast", "order"):
+                      "scheduler", "fail_fast", "runtime", "order"):
             with self.subTest(field=field):
                 altered = copy.deepcopy(plan)
                 execution = altered["execution"]
@@ -234,6 +239,8 @@ class ConsumerPlanAcceptance(ConsumerFixture, unittest.TestCase):
                     execution["checks"][0][field] = []
                 elif field == "dependencies":
                     execution[field] = []
+                elif field == "runtime":
+                    execution[field]["python_version"] = "0.0.0"
                 elif field == "scheduler":
                     execution[field] = "local-parallel"
                 elif field == "fail_fast":

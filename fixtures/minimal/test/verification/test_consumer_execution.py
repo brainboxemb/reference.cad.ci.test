@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import platform
 import subprocess
 import sys
 import tempfile
@@ -203,6 +204,38 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
             (call.args[0], call.args[1], call.kwargs["cwd"])
             for call in run.call_args_list])
         self._verify_results(plan, result, "success")
+
+    def test_runtime_mismatch_rejects_before_setup_and_during_execution(self):
+        event = self._pr()
+        plan = self._plan(event)
+        machine = platform.machine()
+        alternate = machine + "-changed"
+        with patch.object(platform, "machine", return_value=alternate), \
+                patch.object(runner, "install_dependencies", autospec=True) as setup, \
+                patch.object(runner, "execute_python_tests", autospec=True) as run:
+            with self.assertRaisesRegex(ConfigError, "differs from exact event"):
+                self._run(plan, event)
+        setup.assert_not_called()
+        run.assert_not_called()
+        self.assertFalse(self.output.exists())
+
+        changed = False
+
+        def observed_machine():
+            return alternate if changed else machine
+
+        def change_runtime(*args, **kwargs):
+            nonlocal changed
+            changed = True
+
+        with patch.object(platform, "machine", side_effect=observed_machine), \
+                patch.object(runner, "execute_python_tests", autospec=True,
+                             side_effect=change_runtime) as run:
+            with self.assertRaisesRegex(ConfigError, "runtime changed during execution"):
+                self._run(plan, event)
+        run.assert_called_once()
+        self.assertTrue((self.output / "consumer-plan.json").is_file())
+        self.assertFalse((self.output / "consumer-result.json").exists())
 
     def test_source_change_during_execution_cannot_produce_completed_summary(self):
         event = self._pr()
@@ -551,6 +584,13 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
             self.assertEqual({"bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()},
                              result["evidence"][name])
         self.assertEqual(conclusion, result["conclusion"])
+        observed = {"implementation": sys.implementation.name,
+                    "python_version": platform.python_version(),
+                    "cache_tag": sys.implementation.cache_tag,
+                    "platform": sys.platform, "machine": platform.machine()}
+        self.assertEqual(observed, plan["execution"]["runtime"])
+        self.assertEqual(observed, result["runtime"])
+        self.assertEqual(observed, self._read("setup.json")["runtime"])
         policy_receipt = self._read("policy.json")
         identity = {"source_sha": plan["source"]["checkout_sha"],
                     "plan_sha256": plan["plan_sha256"],
