@@ -159,6 +159,9 @@ Use the installed top-level `run_consumer` entrypoint on the same real aggregate
 | Empty verified comparison | No setup/process calls, all exclusions retained, selected count zero. |
 | Altered plan, unauthorized durable policy or existing/inside-checkout output | Reject before setup/process/output mutation. |
 | Candidate source changes during execution | No completed summary; cannot report successful execution. |
+| Hidden index state or ignored files in the isolated checkout | Reject before setup/process/output mutation; a process that introduces them invalidates completion. |
+| A selected test file exists but discovers no tests | Existing unittest invocation reports failure; no successful summary. |
+| Hosted CLI | Use real event JSON and environment and a retained plan. Actual focused success/failure exits match retained outcomes; invalid event, missing/conflicting arguments, altered or invalid plan reject before output. |
 
 Independently read the retained plan, policy receipt, setup result, per-owner receipts and summary; check exact plan/source/target identities, selected and skipped IDs, exit codes, timing fields and aggregate status. Run the real focused checks separately from the ordered process mocks. No new hosted workflow, publication or live cancellation claim.
 

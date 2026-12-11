@@ -689,6 +689,107 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
         self.assertFalse((self.output / "consumer-result.json").exists())
         self.assertFalse((self.output / "checks/project/lib/result.json").exists())
 
+    def test_isolated_execution_rejects_hidden_index_and_ignored_files(self):
+        event = self._pr()
+        plan = self._plan(event)
+        with patch.object(runner, "install_dependencies", autospec=True) as setup, \
+                patch.object(runner, "execute_python_tests", autospec=True) as run:
+            for flag in ("assume-unchanged", "skip-worktree"):
+                with self.subTest(flag=flag):
+                    self._git("update-index", "--" + flag, LIB_PATH)
+                    try:
+                        self.assertEqual("", self._git("status", "--porcelain"))
+                        with self.assertRaisesRegex(ConfigError, "ordinary tracked index entries"):
+                            self._run(plan, event)
+                        self.assertFalse(self.output.exists())
+                    finally:
+                        self._git("update-index", "--no-" + flag, LIB_PATH)
+            ignored = "fixtures/lib/root/tests/ignored.py"
+            with (self.root / ".git/info/exclude").open("a", encoding="utf-8") as stream:
+                stream.write(f"\n/{ignored}\n")
+            (self.root / ignored).write_text("import unittest\n", encoding="utf-8")
+            self.assertEqual("", self._git("status", "--porcelain"))
+            with self.assertRaisesRegex(ConfigError, "without ignored files"):
+                self._run(plan, event)
+            self.assertFalse(self.output.exists())
+        setup.assert_not_called()
+        run.assert_not_called()
+
+    def test_index_state_change_during_execution_invalidates_completion(self):
+        event = self._pr()
+        plan = self._plan(event)
+
+        def hide(*args, **kwargs):
+            self._git("update-index", "--assume-unchanged", LIB_PATH)
+
+        with patch.object(runner, "execute_python_tests", autospec=True,
+                          side_effect=hide) as run:
+            with self.assertRaisesRegex(ConfigError, "ordinary tracked index entries"):
+                self._run(plan, event)
+        run.assert_called_once()
+        self.assertTrue((self.output / "consumer-plan.json").is_file())
+        self.assertFalse((self.output / "consumer-result.json").exists())
+
+    def test_empty_unittest_discovery_does_not_report_success(self):
+        plan, event = self._policy_candidate({
+            "fixtures/lib/root/tests/test_library.py": "import unittest\n",
+        }, draft=True)
+        result = self._run(plan, event)
+        rows = self._verify_results(plan, result, "failure")
+        self.assertEqual("failure", rows["project:lib:host-tests"]["status"])
+        self.assertNotEqual(0, rows["project:lib:host-tests"]["exit_code"])
+
+    def test_hosted_cli_executes_exact_retained_plan_and_returns_actual_status(self):
+        event = self._pr()
+        plan = self._plan(event)
+        completed = self._run_cli(plan, event)
+        self.assertEqual(0, completed.returncode, completed.stderr)
+        rows = self._verify_results(plan, self._read("consumer-result.json"), "success")
+        self.assertEqual("success", rows["project:lib:host-tests"]["status"])
+
+        self.output = self.output.with_name("failed-run")
+        source = (self.root / LIB_PATH).read_text(encoding="utf-8")
+        plan, event = self._policy_candidate({
+            LIB_PATH: source.replace("return width * height", "return width + height"),
+        }, draft=True)
+        completed = self._run_cli(plan, event)
+        self.assertEqual(1, completed.returncode, completed.stderr)
+        rows = self._verify_results(plan, self._read("consumer-result.json"), "failure")
+        self.assertEqual(1, rows["project:lib:host-tests"]["exit_code"])
+
+    def test_hosted_cli_rejects_invalid_context_plan_and_arguments(self):
+        event = self._pr()
+        plan = self._plan(event)
+        altered = copy.deepcopy(plan)
+        altered["host_checks"]["include"] = []
+        completed = self._run_cli(altered, event)
+        self.assertNotEqual(0, completed.returncode)
+        self.assertIn("digest mismatch", completed.stderr)
+        self.assertFalse(self.output.exists())
+        completed = self._run_cli(plan, event, variables={"GITHUB_REPOSITORY_ID": "invalid"})
+        self.assertNotEqual(0, completed.returncode)
+        self.assertIn("invalid hosted repository ID", completed.stderr)
+        self.assertFalse(self.output.exists())
+        completed = self._run_cli(plan, event, extra=["--project", "lib"])
+        self.assertNotEqual(0, completed.returncode)
+        self.assertIn("--run-consumer requires --request and --output only", completed.stderr)
+        self.assertFalse(self.output.exists())
+
+    def _run_cli(self, plan, event, *, variables=None, extra=()):
+        request = self.output.parent / "request.json"
+        event_path = self.output.parent / "event.json"
+        request.write_text(json.dumps(plan), encoding="utf-8")
+        event_path.write_text(json.dumps(event), encoding="utf-8")
+        env = dict(os.environ, GITHUB_EVENT_PATH=str(event_path),
+                   GITHUB_EVENT_NAME="pull_request", GITHUB_SHA=self.policy_event_sha,
+                   GITHUB_REPOSITORY_ID=str(REPOSITORY_ID), GITHUB_REF=PR_REF,
+                   PYTHONDONTWRITEBYTECODE="1")
+        env.update(variables or {})
+        args = [sys.executable, "-m", "cad_reference_ci.ci",
+                "--root", str(self.root), "--run-consumer",
+                "--request", str(request), "--output", str(self.output), *extra]
+        return subprocess.run(args, cwd=self.root, env=env, text=True, capture_output=True)
+
     def _run(self, plan, event, *, output=None):
         return ci.run_consumer(
             self.root, plan, "pull_request", event, event_sha=self.policy_event_sha,
