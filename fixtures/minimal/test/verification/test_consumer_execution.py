@@ -27,6 +27,117 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.output = Path(folder.name) / "run"
 
+    def test_approved_policy_change_executes_and_requires_same_review_for_verification(self):
+        path = "ci.yml"
+        plan, event = self._policy_candidate({
+            path: (self.root / path).read_text() + "\n# approved policy change\n",
+        })
+        inputs = {"event_sha": self.policy_event_sha,
+                  "repository_id": REPOSITORY_ID, "source_ref": PR_REF}
+        report = ci.review_consumer_policy(
+            self.root, plan, "pull_request", event, **inputs)
+        approval = hashlib.sha256(json.dumps(
+            report, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+        self.assertFalse(report["unchanged"])
+        original = runner.execute_python_tests
+
+        def execute(source, tests, *, cwd, timeout):
+            if cwd != self.root:
+                original(source, tests, cwd=cwd, timeout=timeout)
+
+        with patch.object(runner, "install_dependencies", autospec=True) as setup, \
+                patch.object(runner, "execute_python_tests", autospec=True,
+                             side_effect=execute) as run:
+            result = ci.run_consumer(
+                self.root, plan, "pull_request", event, output=self.output,
+                approved_policy_sha256=approval, **inputs)
+        setup.assert_called_once_with(("PyYAML==6.0.2",), timeout=180)
+        self.assertEqual(self._expected_calls(), [
+            (call.args[0], call.args[1], call.kwargs["cwd"])
+            for call in run.call_args_list])
+        self.assertEqual("success", result["conclusion"])
+        self.assertEqual(7, result["selected_count"])
+        self.assertEqual(approval, self._read("policy.json")["approved_policy_sha256"])
+        with patch.object(runner, "execute_python_tests", autospec=True) as run:
+            self.assertEqual(result, ci.verify_consumer_result(
+                self.root, plan, "pull_request", event, output=self.output,
+                approved_policy_sha256=approval, **inputs))
+            for invalid in (None, "0" * 64):
+                with self.subTest(invalid=invalid), self.assertRaises(ConfigError):
+                    ci.verify_consumer_result(
+                        self.root, plan, "pull_request", event, output=self.output,
+                        approved_policy_sha256=invalid, **inputs)
+        run.assert_not_called()
+
+    def test_policy_approval_rejects_stale_unnecessary_and_draft_requests(self):
+        path = "ci.yml"
+        plan, event = self._policy_candidate({
+            path: (self.root / path).read_text() + "\n# proposed policy\n",
+        })
+        inputs = {"event_sha": self.policy_event_sha,
+                  "repository_id": REPOSITORY_ID, "source_ref": PR_REF}
+        report = ci.review_consumer_policy(
+            self.root, plan, "pull_request", event, **inputs)
+        approval = hashlib.sha256(json.dumps(
+            report, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+        with patch.object(runner, "install_dependencies", autospec=True) as setup, \
+                patch.object(runner, "execute_python_tests", autospec=True) as run:
+            for invalid in (None, "", "0" * 64, True, 123, []):
+                with self.subTest(invalid=invalid), self.assertRaises(ConfigError):
+                    ci.run_consumer(
+                        self.root, plan, "pull_request", event, output=self.output,
+                        approved_policy_sha256=invalid, **inputs)
+            draft = copy.deepcopy(event)
+            draft["action"] = "converted_to_draft"
+            draft["pull_request"]["draft"] = True
+            draft_plan = ci.plan_consumer(self.root, "pull_request", draft, **inputs)
+            draft_report = ci.review_consumer_policy(
+                self.root, draft_plan, "pull_request", draft, **inputs)
+            draft_approval = hashlib.sha256(json.dumps(
+                draft_report, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+            with self.assertRaisesRegex(ConfigError, "Ready full-scope"):
+                ci.run_consumer(
+                    self.root, draft_plan, "pull_request", draft, output=self.output,
+                    approved_policy_sha256=draft_approval, **inputs)
+            next_plan, next_event = self._policy_candidate({
+                path: (self.root / path).read_text() + "\n# subsequent change\n",
+            })
+            inputs["event_sha"] = self.policy_event_sha
+            with self.assertRaisesRegex(ConfigError, "exact review"):
+                ci.run_consumer(
+                    self.root, next_plan, "pull_request", next_event, output=self.output,
+                    approved_policy_sha256=approval, **inputs)
+            self._git("checkout", "--detach", self.base)
+            (self.root / path).write_text(
+                (self.root / path).read_text() + "\n# advanced target\n", encoding="utf-8")
+            target = self._commit("advance target policy")
+            self._git("checkout", "--detach", next_plan["source"]["source_sha"])
+            changed_target = copy.deepcopy(next_event)
+            changed_target["pull_request"]["base"]["sha"] = target
+            target_plan = ci.plan_consumer(
+                self.root, "pull_request", changed_target, **inputs)
+            with self.assertRaisesRegex(ConfigError, "exact review"):
+                ci.run_consumer(
+                    self.root, target_plan, "pull_request", changed_target,
+                    output=self.output, approved_policy_sha256=approval, **inputs)
+            self._git("checkout", "--detach", self.head)
+            with self.assertRaisesRegex(ConfigError, "unnecessary"):
+                ci.run_consumer(
+                    self.root, self._plan(self._pr(draft=False)), "pull_request",
+                    self._pr(draft=False), output=self.output, event_sha=self.merge,
+                    repository_id=REPOSITORY_ID, source_ref=PR_REF,
+                    approved_policy_sha256=approval)
+            permanent, permanent_inputs = self._permanent_event("push", "dev", self.base)
+            permanent_plan = ci.plan_consumer(
+                self.root, "push", permanent, **permanent_inputs)
+            with self.assertRaisesRegex(ConfigError, "permanent event"):
+                ci.run_consumer(
+                    self.root, permanent_plan, "push", permanent, output=self.output,
+                    approved_policy_sha256=approval, **permanent_inputs)
+        setup.assert_not_called()
+        run.assert_not_called()
+        self.assertFalse(self.output.exists())
+
     def test_permanent_events_execute_full_scope_and_verify_completed_result(self):
         (self.root / "fixtures/tool/root/build.yml").write_text(
             "schema: 1\nbranch: issue/work\ntasks: [build]\n", encoding="utf-8")
