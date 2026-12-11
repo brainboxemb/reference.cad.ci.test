@@ -185,6 +185,61 @@ class ConsumerPlanAcceptance(ConsumerFixture, unittest.TestCase):
         with self.assertRaises(ConfigError):
             self._verify(plan, event)
 
+    def test_execution_inputs_are_resolved_in_the_retained_plan(self):
+        def check(subject, root, cwd):
+            return {"subject": subject, "cwd": cwd,
+                    "source": root + "/src", "tests": root + "/tests"}
+
+        lib = check("project:lib:host-tests", "fixtures/lib/root", "fixtures/lib/root")
+        tool = check("project:tool:host-tests", "fixtures/tool/root", "fixtures/tool/root")
+        modules = [check(f"module:{name}", f"modules/{name}", ".")
+                   for name in MODULES]
+        draft = self._plan(self._pr())
+        self.assertEqual({"scheduler": "local", "fail_fast": False,
+                          "dependencies": [], "checks": [lib]}, draft["execution"])
+        ready = self._plan(self._pr(draft=False))
+        self.assertEqual({"scheduler": "local", "fail_fast": False,
+                          "dependencies": ["PyYAML==6.0.2"],
+                          "checks": modules + [lib, tool]}, ready["execution"])
+        focused = self._variant(["modules/release/tests/test_snapshot.py"])
+        self.assertEqual({"scheduler": "local", "fail_fast": False,
+                          "dependencies": [], "checks": [modules[3]]},
+                         focused["execution"])
+        empty, _ = self._policy_candidate({}, draft=True, start=self.base)
+        self.assertEqual({"scheduler": "local", "fail_fast": False,
+                          "dependencies": [], "checks": []}, empty["execution"])
+
+    def test_malformed_dependency_request_rejects_planning(self):
+        path = "modules/release/pyproject.toml"
+        for value in ('"--extra-index-url=https://example.invalid"', '"PyYAML"',
+                      '[1]', '[""]', '[" PyYAML"]'):
+            with self.subTest(value=value):
+                content = '[project]\nname = "release"\nversion = "1.0"\ndependencies = ' + value + "\n"
+                with self.assertRaisesRegex(ConfigError, "invalid Python dependency request"):
+                    self._policy_candidate({path: content})
+
+    def test_execution_inputs_cannot_be_changed_with_a_recomputed_digest(self):
+        event = self._pr(draft=False)
+        plan = self._plan(event)
+        for field in ("cwd", "source", "tests", "dependencies", "scheduler",
+                      "fail_fast", "order"):
+            with self.subTest(field=field):
+                altered = copy.deepcopy(plan)
+                execution = altered["execution"]
+                if field in ("cwd", "source", "tests"):
+                    execution["checks"][0][field] = "fixtures/tool/root"
+                elif field == "dependencies":
+                    execution[field] = []
+                elif field == "scheduler":
+                    execution[field] = "local-parallel"
+                elif field == "fail_fast":
+                    execution[field] = True
+                else:
+                    execution["checks"].reverse()
+                altered["plan_sha256"] = self._digest(altered)
+                with self.assertRaisesRegex(ConfigError, "differs from exact event"):
+                    self._verify(altered, event)
+
     def test_retained_plan_is_bound_to_the_validated_event_ref(self):
         event = self._pr()
         plan = self._plan(event)

@@ -125,6 +125,7 @@ Copy the actual aggregate fixture configuration, product roots and installed sha
 | Configuration identity | Exact root, declared project ci/build files and all shared module ci/pyproject files, including excluded owners; independently calculate SHA-256 from Git bytes. |
 | Hidden or incomplete configuration | Reject ignored/untracked extra module metadata, ignored/untracked required project config, missing tracked module config and modified config hidden from Git status. |
 | Event ref binding | Two distinct PR numbers/refs with identical compared commits cannot reuse the same retained consumer plan. |
+| Execution inputs in the retained plan | Exact ordered selected owner paths and shared dependency request; focused module/library/empty selection and full selection use independent expected values. Dependency declarations must be valid; no dependency installation during planning. |
 | Retained plan verification | Unchanged source/event/config reproduces the same canonical digest; altered selection or request with unchanged or recalculated digest fails; a different checkout or event fails. |
 
 The tests use the exact committed source SHA and compare the selected and excluded IDs and scope reasons. Compare the configuration mapping with independently enumerated fixture paths and Git blob bytes; compute the canonical JSON digest independently. Use real Git index flags and ignored files to exercise cases where ordinary status alone is insufficient. The full-snapshot plan is read-only, not evidence that tests passed or that a merge is authorized. Do not enable actual hosted execution in this slice.
@@ -163,6 +164,7 @@ Use the installed top-level `run_consumer` entrypoint on the same real aggregate
 | Module test fails or process cannot start | Record actual failure; later independent modules and host checks attempted. |
 | Shared dependency setup fails | Selected modules blocked; host checks still attempted; aggregate failure. |
 | Empty verified comparison | No setup/process calls, all exclusions retained, selected count zero. |
+| Altered execution input | Change path, setup requirements, scheduler or work order and recompute digest; independent verification rejects before process/setup. |
 | Altered plan, unauthorized durable policy or existing/inside-checkout output | Reject before setup/process/output mutation. |
 | Earlier plan, setup or owner receipt is deleted, altered or replaced by a symlink during a process | Reject completion; no final result. |
 | Unexpected output file appears during a process | Reject completion; no final result. |

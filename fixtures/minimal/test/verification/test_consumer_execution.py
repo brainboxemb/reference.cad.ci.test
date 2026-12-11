@@ -99,6 +99,7 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
         self.assertEqual("success", rows["project:lib:host-tests"]["status"])
         self.assertEqual("success", rows["project:tool:host-tests"]["status"])
         self.assertEqual("success", self._read("setup.json")["status"])
+        self.assertEqual(plan["execution"]["dependencies"], self._read("setup.json")["dependencies"])
 
     def test_shared_setup_failure_blocks_modules_but_not_host_checks(self):
         event = self._pr(draft=False)
@@ -159,6 +160,22 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
             self.assertFalse(self.output.exists())
         setup.assert_not_called()
         run.assert_not_called()
+
+    def test_executor_consumes_retained_inputs_without_resolving_owners_again(self):
+        event = self._pr(draft=False)
+        plan = self._plan(event)
+        # Verification may resolve once. Execution must use the verified data.
+        original = runner.selected_dependencies
+        with patch.object(runner, "selected_dependencies", wraps=original) as resolve, \
+                patch.object(runner, "install_dependencies", autospec=True) as setup, \
+                patch.object(runner, "execute_python_tests", autospec=True) as run:
+            result = self._run(plan, event)
+        resolve.assert_called_once()
+        setup.assert_called_once_with(tuple(plan["execution"]["dependencies"]))
+        self.assertEqual(self._expected_calls(), [
+            (call.args[0], call.args[1], call.kwargs["cwd"])
+            for call in run.call_args_list])
+        self._verify_results(plan, result, "success")
 
     def test_source_change_during_execution_cannot_produce_completed_summary(self):
         event = self._pr()
