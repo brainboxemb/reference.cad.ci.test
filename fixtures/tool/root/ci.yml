@@ -3,3 +3,5 @@ profile: tool
 roots:
   source: src
   tests: tests
+execution:
+  host_tests: true

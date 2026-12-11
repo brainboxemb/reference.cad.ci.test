@@ -77,6 +77,7 @@ def project_checks(revision):
     python("-m", "cad_reference_ci.ci", "--projects", "--scope", "test",
            "--evidence", str(plan), pythonpath=paths)
     tests("test_host_plan.py", pythonpath=paths)
+    tests("test_host_scope.py", pythonpath=paths)
     tests("test_project_evidence.py", pythonpath=paths)
 
 

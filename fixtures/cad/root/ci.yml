@@ -10,3 +10,5 @@ dependencies:
   solidcraft:
     image: ghcr.io/brainboxemb/cad-solidcraft:v0.3.13
     version: 0.57.0
+execution:
+  host_tests: false

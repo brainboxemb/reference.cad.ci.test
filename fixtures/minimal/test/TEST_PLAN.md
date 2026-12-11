@@ -74,6 +74,24 @@ Use the installed minimal consumer inventory without changing the reference file
 
 Check the exact plan and all excluded reasons and assert no dependency setup or product process. Invalid paths are rejected. The independent standalone host test also checks verified empty changed paths with the actual installed library and tool entrypoints; no host-result directory is created and the sole owner has ROOT_UNCHANGED.
 
+## Required and requested host scope
+
+Use the installed planner with the aggregate fixture and with its standalone minimal consumer. The actual fixture ci.yml declarations enable ordinary host checks for lib and tool and disable them for minimal (explicit Jobs) and CAD (model work). Existing explicit test actions are not changed.
+
+| Case | Expected ordinary host checks |
+| --- | --- |
+| Full, including empty changed paths | lib, tool |
+| Affected, library source change | lib |
+| Affected, verified empty comparison | None |
+| Affected, unavailable or shared path | lib, tool |
+| Affected library change, tool request bound to source branch | lib required, tool added |
+| Same change, stale or unbound tool request | lib only |
+| Full, tool build.yml requests build only | lib and tool required; request cannot suppress tool |
+| Explicit Job-only standalone | None, regardless of requested Job |
+| Missing/non-boolean host declaration or missing enabled tests | Reject before product execution |
+
+Use a disposable copy of the actual consumer configuration for variants; retain installed import origin and assert no dependency setup or product process. Check exact required/effective flags, request statuses and reasons independently. This is read-only planning; no hosted route authorization or actual hosted scope execution is claimed.
+
 ## Acceptance and timing
 Baseline runs the four finite scenarios on one runner (four Jobs, seven task receipts, six selected tasks). Measure installation separately from scenario planning, execution and verification. Retain the actual receipts and suite timing. Keep asynchronous LOG and repository-local tests separate. No reference release, product adoption or performance claim until the exact candidate has passed.
 
