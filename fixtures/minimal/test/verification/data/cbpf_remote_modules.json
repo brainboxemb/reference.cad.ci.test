@@ -1,0 +1,9 @@
+{
+  "repository": "brainboxemb/tool.rs.cbpf.remote",
+  "revision": "1af28dbe9619e48317f3bb0a771f774ce1a91bad",
+  "modules": {
+    "build": "schema: 1\nid: build\nkind: python\nimpact: full\ntasks: [build, performance]\nwatch:\n  - containers/build/**\n  - .github/workflows/build-environment.yml\n",
+    "ci": "schema: 1\nid: ci\nkind: python\nimpact: full\ntasks: []\nwatch:\n  - ci.yml\n  - build.yml\n  - .github/workflows/ci.yml\n  - Cargo.toml\n  - Cargo.lock\n  - rust-toolchain\n  - rust-toolchain.toml\n  - .cargo/**\n  - build.rs\n",
+    "verification": "schema: 1\nid: verification\nkind: python\nimpact: self\ntasks: [test, transport, execution, cbpf-source, gui, control]\nwatch:\n  - src/**\n  - tests/**\n  - crates/**\n  - .gitmodules\n  - vendor/cbpf\n  - vendor/cbpf/**\n"
+  }
+}

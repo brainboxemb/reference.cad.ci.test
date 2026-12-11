@@ -84,6 +84,10 @@ Use the installed minimal consumer inventory without changing the reference file
 
 Check the exact plan and all excluded reasons and assert no dependency setup or product process. Invalid paths are rejected. The independent standalone host test also checks verified empty changed paths with the actual installed library and tool entrypoints; no host-result directory is created and the sole owner has ROOT_UNCHANGED.
 
+### Direct watch ownership for CBPF Remote
+
+Use the installed `items.discover_modules` and `items.matching_modules` functions with a disposable root containing the exact three module declarations from CBPF Remote revision `1af28dbe9619e48317f3bb0a771f774ce1a91bad`. Check direct matches for implicit module paths, Rust source/tests, gitlink dependency, toolchain/CI files, build environment, documentation, unknown and case-different paths; check multiple matches in declaration order with an additional overlapping watch. Reject malformed relative paths. Verify the common affected selector still expands full-impact and unowned paths rather than changing semantics. The owner can consume direct matches and its own task metadata without assuming a full-impact watch means every owner matched. No product process, environment setup or task-policy migration.
+
 ## Required and requested host scope
 
 Implementation: [test_host_scope.py](../../../_local_root/modules/ci/tests/test_host_scope.py).
