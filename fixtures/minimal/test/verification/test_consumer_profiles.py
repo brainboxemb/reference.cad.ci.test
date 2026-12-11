@@ -1,5 +1,6 @@
 """Verify installed shared profile decisions against existing Rust consumers."""
 
+import json
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -10,132 +11,13 @@ from cad_reference_ci.roots import ConfigError
 from consumer_fixture import CONSUMER
 
 
-# Normalized profile declarations from the exact revisions in CI requirements:
-# lib.rs.cad.forge.runtime c946e3f15310a7d1890a2e8d719293e4ef9d8659
-RUNTIME = {
-    "selected_profile": "fast",
-    "extended_profile": "extended",
-    "profiles": {
-        "fast": {"actions": ["python-style", "unit"], "platforms": ["linux"]},
-        "runtime": {"actions": ["runtime"], "platforms": ["linux"]},
-        "extended": {
-            "actions": ["python-style", "runtime", "wasmtime-resource-build",
-                        "wasmtime-source-input-build", "wasmtime-staged-python-build",
-                        "wasmtime-staged-source-build", "validation-worker-build",
-                        "project-execution-build", "unified-runtime-build"],
-            "platforms": ["linux", "windows"],
-            "secondary_profile": "validation-worker-extended-platform",
-        },
-        "validation-worker-extended-platform": {
-            "actions": ["runtime", "validation-worker-build", "project-execution-build",
-                        "unified-runtime-build"],
-            "platforms": ["linux"],
-        },
-        "qualify": {"actions": ["runtime"], "platforms": ["linux", "windows", "macos"],
-                    "secondary_profile": "runtime"},
-    },
-}
+# Exact consumed profile/action fields from the two pinned source revisions.
+# Expected action lists were derived from the existing product request traversal.
+_DATA = json.loads((Path(__file__).parent / "data/rust_profiles.json").read_text(
+    encoding="utf-8"))
+RUNTIME = _DATA["runtime"]["config"]
+REMOTE = _DATA["remote"]["config"]
 
-# tool.cad.forge.remote 6a236ac32bbc6cfce22b17c67fce7bf1191732b3
-REMOTE = {
-    "selected_profile": "fast",
-    "extended_profile": "assistant-preview",
-    "profiles": {
-        "fast": {"actions": ["stub"], "platforms": ["linux"]},
-        "assistant-preview": {
-            "actions": ["stub", "prepare-linked-validation", "assistant-preview-linux",
-                        "linked-validation-acceptance", "package-assistant-preview"],
-            "platforms": ["linux", "windows"], "secondary_profile": "assistant-preview-win",
-            "gui": True,
-        },
-        "assistant-preview-win": {
-            "actions": ["stub", "prepare-linked-validation", "assistant-preview-windows",
-                        "linked-validation-acceptance", "package-assistant-preview"],
-            "platforms": ["linux"],
-        },
-        "platform": {"actions": ["package-preview"], "platforms": ["linux"]},
-        "qualify": {"actions": ["desktop-e2e", "package-preview"],
-                    "platforms": ["linux", "windows", "macos"],
-                    "secondary_profile": "platform", "gui": True},
-    },
-}
-
-
-# Action prerequisites from the same pinned ci.yml (commands remain product-owned).
-RUNTIME["actions"] = {
-    "validate": {"needs": []},
-    "python-style": {"needs": ["validate"]},
-    "dependencies": {"needs": ["validate"]},
-    "unit": {"needs": ["dependencies"]},
-    "forge-inventory": {"needs": ["validate"]},
-    "prepare-forge": {"needs": ["validate"]},
-    "references": {"needs": ["prepare-forge"]},
-    "runtime": {"needs": ["unit","references"]},
-    "wasm-forge-build": {"needs": ["references"]},
-    "wasmtime-build": {"needs": ["wasm-forge-build"]},
-    "wasmtime-capability-build": {"needs": ["references"]},
-    "wasmtime-resource-build": {"needs": ["references"]},
-    "wasmtime-staged-abi-build": {"needs": ["validate"]},
-    "wasmtime-staged-python-build": {"needs": ["prepare-forge"]},
-    "wasmtime-staged-source-build": {"needs": ["prepare-forge"]},
-    "wasmtime-source-input-build": {"needs": ["references"]},
-    "validation-guest-build": {"needs": ["prepare-forge"]},
-    "project-validation-build": {"needs": ["prepare-forge","unit","python-style"]},
-    "project-execution-build": {"needs": ["prepare-forge","unit","python-style"]},
-    "unified-runtime-build": {"needs": ["python-style","unit","prepare-forge"]},
-    "execution-guest-build": {"needs": ["prepare-forge"]},
-    "git-consumer-build": {"needs": ["validation-guest-build","execution-guest-build"]},
-    "execution-replay-build": {"needs": ["validation-guest-build","execution-guest-build"]},
-    "payload-audit-build": {"needs": ["validation-guest-build","execution-guest-build"]},
-    "large-payload-build": {"needs": ["validation-guest-build","execution-guest-build"]},
-    "local-examples-build": {"needs": ["validation-guest-build"]},
-    "validation-worker-build": {"needs": ["prepare-forge"]},
-    "dependency-licenses": {"needs": ["validate"]},
-    "release-inventory": {"needs": ["validate"]},
-    "diagnostics": {"needs": ["validate"]},
-}
-
-# Action prerequisites from the same pinned ci.yml (commands remain product-owned).
-REMOTE["actions"] = {
-    "validate": {"needs": []},
-    "python-style": {"needs": []},
-    "release-inventory": {"needs": ["validate"]},
-    "dependency-licenses": {"needs": ["dependencies"]},
-    "mcp-dependency-refresh": {"needs": ["prepare-runtime"]},
-    "mcp-ui-build": {"needs": ["stub"]},
-    "mcp-ui-test": {"needs": ["mcp-ui-build"]},
-    "mcp-windows-test": {"needs": ["mcp-ui-build"]},
-    "prepare-runtime": {"needs": ["validate"]},
-    "dependencies": {"needs": ["prepare-runtime"]},
-    "unit": {"needs": ["dependencies"]},
-    "stub": {"needs": ["unit"]},
-    "prepare-forge": {"needs": ["prepare-runtime"]},
-    "prepare-validation": {"needs": ["prepare-runtime"]},
-    "prepare-linked-validation": {"needs": ["prepare-runtime"]},
-    "linked-validation-acceptance": {"needs": []},
-    "validation-acceptance": {"needs": []},
-    "validation-comparison": {"needs": ["stub"]},
-    "runtime": {"needs": ["stub","prepare-forge"]},
-    "worker-build": {"needs": ["runtime"]},
-    "host": {"needs": ["validate"]},
-    "staging-host-observe": {"needs": ["host"]},
-    "staging-host-adapter": {"needs": ["stub","host"]},
-    "wasm-cad-lock": {"needs": ["prepare-runtime"]},
-    "wasm-cad-test": {"needs": ["staging-host-adapter","prepare-forge"]},
-    "wasm-cad-private-test": {"needs": ["staging-host-adapter","prepare-forge"]},
-    "prepare-wasm-preview": {"needs": ["prepare-linked-validation","prepare-forge"]},
-    "wasm-cad-windows-editor-test": {"needs": ["staging-host-adapter","prepare-forge","desktop-build"]},
-    "native-test": {"needs": ["worker-build","host"]},
-    "ui-build": {"needs": ["stub"]},
-    "ui-test": {"needs": ["ui-build"]},
-    "desktop-build": {"needs": ["runtime"]},
-    "desktop-native": {"needs": ["desktop-build","host"]},
-    "desktop-e2e": {"needs": ["desktop-native"]},
-    "package-preview": {"needs": ["desktop-native"]},
-    "assistant-preview-linux": {"needs": ["desktop-e2e"]},
-    "assistant-preview-windows": {"needs": ["desktop-native"]},
-    "package-assistant-preview": {"needs": ["desktop-native"]},
-}
 
 class ConsumerProfileAcceptance(unittest.TestCase):
     def setUp(self):
@@ -256,3 +138,34 @@ class ConsumerProfileAcceptance(unittest.TestCase):
                          prerequisite_order(needs, ["remote", "local"]))
         self.assertEqual(("second", "first", "remote", "local"),
                          prerequisite_order(needs, ["remote", "local"], requested_order=True))
+
+
+    def test_complete_pinned_profile_inventory_preserves_action_and_platform_order(self):
+        for product, count, cross_count in (("runtime", 45, 15), ("remote", 35, 11)):
+            fixture = _DATA[product]
+            config = fixture["config"]
+            expected = fixture["expected"]
+            self.assertEqual(count, len(config["profiles"]))
+            self.assertEqual(set(config["profiles"]), set(expected))
+            self.assertEqual(cross_count, sum(bool(row["secondary_runners"])
+                                             for row in expected.values()))
+            for name, spec in config["profiles"].items():
+                with self.subTest(product=product, profile=name):
+                    self.assertEqual(name, profiles.ci_profile(config, name))
+                    self.assertEqual(expected[name]["actions"],
+                                     profiles.profile_actions(config, name))
+                    self.assertEqual(expected[name]["secondary_runners"],
+                                     profiles.secondary_runners(config, name))
+                    with patch.object(profiles.platform, "system", return_value="Linux"):
+                        self.assertEqual(name, profiles.dispatch_profile(
+                            config, name, "ubuntu-latest"))
+                    for target in expected[name]["secondary_runners"]:
+                        system = {"windows-latest": "Windows", "macos-latest": "Darwin"}[target]
+                        secondary = spec["secondary_profile"]
+                        with patch.object(profiles.platform, "system", return_value=system):
+                            self.assertEqual(secondary, profiles.dispatch_profile(
+                                config, name, target))
+                            self.assertEqual(secondary, profiles.dispatch_profile(
+                                config, secondary, target))
+                            self.assertEqual(expected[secondary]["actions"],
+                                             profiles.profile_actions(config, secondary))
