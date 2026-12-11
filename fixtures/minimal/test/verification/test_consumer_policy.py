@@ -111,9 +111,11 @@ class ConsumerPolicyReviewAcceptance(ConsumerFixture, unittest.TestCase):
     def test_exact_target_mode_change_is_reported_without_blob_change(self):
         path = "modules/release/ci.yml"
         self._git("checkout", "--detach", self.base)
+        (self.root / path).chmod(0o755)
         self._git("update-index", "--chmod=+x", path)
         self._git("commit", "-m", "target mode change")
         target = self._git("rev-parse", "HEAD")
+        self.assertEqual("", self._git("status", "--porcelain"))
         self._git("checkout", "--detach", self.head)
         event = self._pr()
         event["pull_request"]["base"]["sha"] = target
