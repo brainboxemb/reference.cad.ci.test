@@ -187,3 +187,42 @@ class ChangePlanningTests(unittest.TestCase):
         return subprocess.check_output(
             ["git", "-C", str(self.root), *args], text=True,
             stderr=subprocess.DEVNULL).strip()
+
+
+class ModulePlanningTests(unittest.TestCase):
+    def setUp(self):
+        for boundary in ("execute_python_tests", "install_dependencies"):
+            patcher = patch.object(runner, boundary, autospec=True)
+            mock = patcher.start()
+            self.addCleanup(patcher.stop)
+            self.addCleanup(mock.assert_not_called)
+
+    def test_exact_installed_module_selection_and_reasons(self):
+        all_modules = ("branch-cleanup", "ci", "merge-policy", "release", "run-evidence")
+        release_path = "modules/release/src/cad_reference_release/snapshot.py"
+        workflow_path = ".github/workflows/ci.yml"
+        cases = (
+            (None, dict.fromkeys(all_modules, "FULL_REQUESTED")),
+            ([], {}),
+            ([release_path], {"release": "MODULE_CHANGED"}),
+            ([workflow_path], {"ci": "WATCH_MATCH", "run-evidence": "WATCH_MATCH"}),
+            (["ci.yml"], dict.fromkeys(all_modules, "UNOWNED_CHANGE")),
+            ([release_path, workflow_path], {"ci": "WATCH_MATCH",
+                                            "release": "MODULE_CHANGED",
+                                            "run-evidence": "WATCH_MATCH"}),
+        )
+        for paths, selected in cases:
+            with self.subTest(paths=paths):
+                actual = ci.plan_modules(CONSUMER, paths)
+                self.assertEqual({
+                    "include": [{"module": name} for name in all_modules if name in selected],
+                    "decisions": [
+                        {"subject": f"module:{name}", "selected": name in selected,
+                         "reason": selected.get(name, "MODULE_UNCHANGED")}
+                        for name in all_modules
+                    ],
+                }, actual)
+
+    def test_invalid_module_change_path_is_rejected(self):
+        with self.assertRaises(ConfigError):
+            ci.plan_modules(CONSUMER, ["../outside.py"])

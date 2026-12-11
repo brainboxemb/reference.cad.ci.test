@@ -55,6 +55,21 @@ Run the installed `cad_reference_ci.ci.plan_changes` entrypoint against a dispos
 
 These cases cover the source/changed-path portion of CI-01 and CI-03 only. They do not prove route eligibility, branch-local scope, documentation-only exclusion or product selection. Keep the existing scenario and output verification unchanged.
 
+## Module ownership selection
+
+Use the installed minimal consumer inventory without changing the reference files. The installed CI planner must return these independent selections:
+
+| Paths | Selected modules | Reason |
+| --- | --- | --- |
+| None | branch-cleanup, ci, merge-policy, release, run-evidence | FULL_REQUESTED |
+| Empty | None | MODULE_UNCHANGED for every owner |
+| modules/release/src/cad_reference_release/snapshot.py | release only | MODULE_CHANGED |
+| .github/workflows/ci.yml | ci, run-evidence | WATCH_MATCH |
+| ci.yml | All five | UNOWNED_CHANGE |
+| Both release source and CI workflow | ci, release, run-evidence | Union of the direct and watch selections |
+
+Check the exact plan and all excluded reasons and assert no dependency setup or product process. Invalid paths are rejected. The independent standalone host test also checks verified empty changed paths with the actual installed library and tool entrypoints; no host-result directory is created and the sole owner has ROOT_UNCHANGED.
+
 ## Acceptance and timing
 Baseline runs the four finite scenarios on one runner (four Jobs, seven task receipts, six selected tasks). Measure installation separately from scenario planning, execution and verification. Retain the actual receipts and suite timing. Keep asynchronous LOG and repository-local tests separate. No reference release, product adoption or performance claim until the exact candidate has passed.
 

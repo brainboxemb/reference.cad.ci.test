@@ -2,10 +2,34 @@
 import json
 import os
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 
 
 class StandaloneProjects(unittest.TestCase):
+    def test_verified_empty_paths_select_no_standalone_project(self):
+        for name in ("lib", "tool"):
+            with self.subTest(fixture=name), tempfile.TemporaryDirectory() as tmp:
+                root = (Path("fixtures") / name / "root").resolve()
+                output = Path(tmp) / "empty-plan.json"
+                env = dict(os.environ, PYTHONPATH=str(root / "modules/ci/src"))
+                result = subprocess.check_output(
+                    [sys.executable, "-m", "cad_reference_ci.ci", "--projects",
+                     "--scope", "exp", "--evidence", str(output), "--changed"],
+                    cwd=root, env=env, text=True,
+                )
+                self.assertEqual({"selected": [], "failed": []}, json.loads(result))
+                evidence = json.loads(output.read_text())
+                self.assertEqual([], evidence["changed_paths"])
+                self.assertEqual({"include": [], "without_host_tests": []}, evidence["plan"])
+                self.assertEqual([
+                    {"subject": "project:default", "selected": False,
+                     "reason": "ROOT_UNCHANGED"},
+                ], evidence["decisions"])
+                self.assertFalse((root / "build/exp").exists())
+
     def test_local_configuration_and_outputs(self):
         for name, profile, reason in (
                 ("lib", "library", "HOST_TESTS_SELECTED"),
