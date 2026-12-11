@@ -12,6 +12,7 @@ import sys
 import tempfile
 from time import perf_counter
 
+from hosted import verify_hosted_changes
 from reference import record, install_fixture_roots
 
 
@@ -94,6 +95,9 @@ def integrated_checks(revision):
            "https://brainboxemb.github.io/reference.cad.ci/test/", HUGO_PARAMS_CADSCOPE="test")
     tests("test*.py", directory="copied-reference/modules/pages/tests",
           CAD_SCOPE="test", CAD_SITE="copied-site")
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        verify_hosted_changes(ROOT, destination, revision,
+                              ROOT / "consumer-execution/hosted-event.json")
 
 
 def main():

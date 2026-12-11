@@ -26,6 +26,7 @@ class AcceptanceWorkflowTests(unittest.TestCase):
         steps = job["steps"]
         checkouts = [s for s in steps if s.get("uses", "").startswith("actions/checkout@")]
         self.assertEqual(2, len(checkouts))
+        self.assertEqual("0", checkouts[0]["with"]["fetch-depth"])
         self.assertEqual(1, sum(s.get("with", {}).get("repository") ==
                                 "brainboxemb/reference.cad.ci" for s in checkouts))
         self.assertEqual(1, sum(s.get("uses", "").startswith("actions/setup-python@") for s in steps))
