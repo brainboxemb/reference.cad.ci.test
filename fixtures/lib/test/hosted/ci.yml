@@ -20,8 +20,8 @@ jobs:
     env:
       PYTHONDONTWRITEBYTECODE: "1"
       PYTHONNOUSERSITE: "1"
-      REFERENCE_SHA: 1f042244d277c29716991b5ff8dcc4d5ebe3eb7e
-      VERIFICATION_SHA: 3ea6b9b21edd994661cce2cb03ea965b5013320c
+      REFERENCE_SHA: ac2c2da4c984d0e8d939dda06605c8636723de67
+      VERIFICATION_SHA: 27e30fd9d712ed950ab25fdc5ad7b93c4fd39e9c
     steps:
       - name: Check out exact consumer
         uses: actions/checkout@v7
