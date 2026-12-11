@@ -211,7 +211,11 @@ class ChangePlanningTests(unittest.TestCase):
                 else:
                     self._git("update-index", "--add", "--cacheinfo",
                               f"160000,{self.base},dependency")
-                after = self._commit(variant)
+                if variant == "gitlink":
+                    self._git("commit", "-m", variant)
+                    after = self._git("rev-parse", "HEAD")
+                else:
+                    after = self._commit(variant)
                 actual = self._plan("push", self._push(self.head, after), after,
                                     BRANCH_REF, change_entries=True,
                                     regular_first_parent=True)
