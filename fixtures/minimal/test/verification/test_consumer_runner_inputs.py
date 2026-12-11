@@ -139,7 +139,8 @@ REMOTE_RUST = (
 # identity, artifact renaming and provisioning remain outside this helper.
 RUNTIME = {
     "actions": dict.fromkeys(RUNTIME_ACTIONS, {}),
-    "toolchain": {"rust": "1.99.1"},
+    "toolchain": {"rust": "1.99.1",
+                  "rustpython_commit": "a38bf3b54f78e3346f5a64e8b1201caeea4cc14b"},
     "runner": {
         "rust_actions": RUNTIME_RUST,
         "cache_inputs": ["ci.yml", "runtime/sources.json", "patches/rustpython/portable.json"],
@@ -156,7 +157,14 @@ RUNTIME = {
 REMOTE = {
     "actions": dict.fromkeys(REMOTE_ACTIONS, {}),
     "toolchain": {"rust": "1.99.1"},
+    "shared_runtime": {"revision": "09179e826d81de5a29ed687a77e02e8385f6ce8a"},
     "runner": {
+        "shared_input_cache": {
+            "name": "validation-worker-v1",
+            "actions": ["prepare-validation", "prepare-linked-validation", "validation-comparison"],
+            "paths": [".cache/validation-worker-targets"],
+            "identity": ["shared_runtime.revision", "toolchain.rust"],
+        },
         "rust_actions": REMOTE_RUST,
         "cache_inputs": ["ci.yml"],
         "rust_workspaces": [
@@ -301,3 +309,66 @@ class ConsumerRunnerInputAcceptance(unittest.TestCase):
             runner.plan_rust_inputs(self.root, invalid, selected)
         with self.assertRaises(ConfigError):
             runner.plan_rust_inputs(self.root, RUNTIME, ["unknown"])
+
+
+    def test_existing_runtime_shared_cache_identity_includes_declared_file(self):
+        actions = ["validate", "prepare-forge", "references"]
+        ordinary = runner.plan_rust_inputs(self.root, RUNTIME, actions)["cache_paths"]
+        expected = ("1870916475ee129c6d2c23779dfa9267d2b7c6666c84e5874aa4bb5b69ce9ea7",
+                    [".cache/python-sources"])
+        self.assertEqual(expected, runner.plan_shared_input_cache(
+            self.root, RUNTIME, actions, ordinary))
+        self.assertEqual(expected, runner.plan_shared_input_cache(
+            self.root, RUNTIME, ["diagnostics", *reversed(actions)], [".cache/diagnostics"]))
+        (self.root / "ci.yml").write_bytes(b"unrelated")
+        self.assertEqual(expected, runner.plan_shared_input_cache(
+            self.root, RUNTIME, actions, ordinary))
+        (self.root / "runtime/sources.json").write_bytes(b"changed")
+        self.assertNotEqual(expected[0], runner.plan_shared_input_cache(
+            self.root, RUNTIME, actions, ordinary)[0])
+        (self.root / "runtime/sources.json").unlink()
+        self.assertEqual(("", []), runner.plan_shared_input_cache(
+            self.root, RUNTIME, ["validate"], []))
+        with self.assertRaises(ConfigError):
+            runner.plan_shared_input_cache(self.root, RUNTIME, actions, ordinary)
+
+    def test_existing_remote_shared_cache_identity_is_independent_of_profile(self):
+        expected = ("12b7f37db13925d6452c22171b617e46d7f21b3341600ada98e9b87e284d3fdc",
+                    [".cache/validation-worker-targets"])
+        for action in ("prepare-validation", "prepare-linked-validation", "validation-comparison"):
+            with self.subTest(action=action):
+                self.assertEqual(expected, runner.plan_shared_input_cache(
+                    self.root, REMOTE, ["validate", action], []))
+        (self.root / "ci.yml").write_bytes(b"unrelated")
+        self.assertEqual(expected, runner.plan_shared_input_cache(
+            self.root, REMOTE, ["validation-comparison"], []))
+        for field in ("shared_runtime", "toolchain"):
+            config = copy.deepcopy(REMOTE)
+            key = "revision" if field == "shared_runtime" else "rust"
+            config[field][key] = "changed"
+            self.assertNotEqual(expected[0], runner.plan_shared_input_cache(
+                self.root, config, ["validation-comparison"], [])[0])
+        self.assertEqual(("", []), runner.plan_shared_input_cache(
+            self.root, REMOTE, ["validate", "unit", "stub"], []))
+
+    def test_shared_cache_invalid_identity_and_path_metadata_reject(self):
+        action = ["prepare-forge"]
+        for changes, ordinary in (
+                ({"paths": [".cache/python-sources/*"]}, []),
+                ({"paths": [".cache/python-sources", ".cache/python-sources"]}, []),
+                ({"paths": ["../outside"]}, []),
+                ({"identity": ["toolchain.unknown"]}, []),
+                ({"identity": []}, []),
+                ({"identity_files": ["../outside"]}, []),
+                ({"identity_files": ["missing"]}, []),
+                ({"actions": ["unknown"]}, []),
+                ({}, [".cache"]), ({}, [".cache/python-sources/child"])):
+            config = copy.deepcopy(RUNTIME)
+            config["runner"]["shared_input_cache"].update(changes)
+            with self.subTest(changes=changes, ordinary=ordinary), self.assertRaises(ConfigError):
+                runner.plan_shared_input_cache(self.root, config, action, ordinary)
+        (self.root / "alias").symlink_to("runtime/sources.json")
+        config = copy.deepcopy(RUNTIME)
+        config["runner"]["shared_input_cache"]["identity_files"] = ["alias"]
+        with self.assertRaises(ConfigError):
+            runner.plan_shared_input_cache(self.root, config, action, [])
