@@ -734,6 +734,7 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
         expected = {row["subject"]: row for row in plan["modules"]["decisions"]}
         expected.update({f"project:{row['project']}:host-tests": row
                          for row in plan["host_checks"]["decisions"]})
+        self.assertEqual(list(expected), [row["subject"] for row in result["checks"]])
         receipts = {}
         for reference in result["checks"]:
             subject = reference["subject"]
