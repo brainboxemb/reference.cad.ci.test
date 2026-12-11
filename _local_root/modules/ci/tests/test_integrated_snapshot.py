@@ -83,6 +83,11 @@ class IntegratedSnapshotTests(unittest.TestCase):
     def test_consumer_workflow_uses_single_module_runner(self):
         workflow = yaml.load(Path("copied-reference/.github/workflows/ci.yml").read_text(),
                              Loader=yaml.BaseLoader)
+        self.assertEqual(["opened", "synchronize", "reopened", "ready_for_review",
+                          "converted_to_draft"], workflow["on"]["pull_request"]["types"])
+        self.assertEqual(["main", "dev", "exp"], workflow["on"]["pull_request"]["branches"])
+        self.assertEqual({"contents": "read"}, workflow["permissions"])
+        self.assertNotIn("pull_request_target", workflow["on"])
         jobs = workflow["jobs"]
         self.assertEqual({"modules", "pages"}, set(jobs))
         self.assertNotIn("strategy", jobs["modules"])
