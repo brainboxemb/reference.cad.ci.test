@@ -89,8 +89,8 @@ class ConsumerDependencyAcceptance(unittest.TestCase):
             (["parked"], [], ("parked",)),
             ([], [], ()),
         )
-        with patch.object(runner, "install_dependencies", autospec=True) as setup, \\
-                patch.object(runner, "execute_python_tests", autospec=True) as run:
+        with (patch.object(runner, "install_dependencies", autospec=True) as setup,
+              patch.object(runner, "execute_python_tests", autospec=True) as run):
             for selected, seeds, expected in cases:
                 with self.subTest(selected=selected, seeds=seeds):
                     self.assertEqual(expected, dependencies.affected_selection(
