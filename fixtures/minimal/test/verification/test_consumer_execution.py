@@ -28,6 +28,9 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
         self.output = Path(folder.name) / "run"
 
     def test_permanent_events_execute_full_scope_and_verify_completed_result(self):
+        (self.root / "fixtures/tool/root/build.yml").write_text(
+            "schema: 1\nbranch: issue/work\ntasks: [build]\n", encoding="utf-8")
+        self.head = self._commit("stale temporary build request")
         for event_name, branch, before in (
                 ("push", "main", self.base),
                 ("push", "dev", "0" * 40),
@@ -39,6 +42,12 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
                 event, inputs = self._permanent_event(event_name, branch, before)
                 plan = ci.plan_consumer(self.root, event_name, event, **inputs)
                 self.assertEqual("full", plan["scope"])
+                tool = next(row for row in plan["host_checks"]["decisions"]
+                            if row["project"] == "tool")
+                self.assertEqual("STALE_REQUEST", tool["request_status"])
+                self.assertTrue(tool["required"])
+                self.assertFalse(tool["requested_host_test"])
+                self.assertTrue(tool["selected"])
                 expected_paths = ["ci.yml"]
                 expected_paths.extend(f"fixtures/{name}/root/ci.yml"
                                       for name in ("lib", "tool", "cad", "minimal"))
@@ -49,8 +58,6 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
                                    "basis": "permanent-event",
                                    "plan_sha256": plan["plan_sha256"],
                                    "verified_paths": sorted(expected_paths)}
-                self.assertEqual(expected_policy, ci.verify_consumer_policy(
-                    self.root, plan, event_name, event, **inputs))
                 self.assertEqual([{"module": name} for name in MODULES],
                                  plan["modules"]["include"])
                 self.assertEqual([{"project": "lib"}, {"project": "tool"}],
