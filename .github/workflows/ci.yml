@@ -21,6 +21,7 @@ jobs:
       PYTHONDONTWRITEBYTECODE: "1"
       PYTHONNOUSERSITE: "1"
       REFERENCE_SHA: 1f042244d277c29716991b5ff8dcc4d5ebe3eb7e
+      VERIFICATION_SHA: 3ea6b9b21edd994661cce2cb03ea965b5013320c
     steps:
       - name: Check out exact consumer
         uses: actions/checkout@v7
@@ -35,6 +36,12 @@ jobs:
           repository: brainboxemb/reference.cad.ci
           ref: ${{ env.REFERENCE_SHA }}
           path: reference
+          persist-credentials: false
+      - name: Check out independent verification
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.VERIFICATION_SHA }}
+          path: verification
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
@@ -73,6 +80,7 @@ jobs:
           python -P -m cad_reference_ci.ci --root consumer
           --plan-consumer --output "$RUNNER_TEMP/independent-plan.json"
       - name: Verify completed consumer result
+        id: verify_result
         if: ${{ always() && (steps.execute.outcome == 'success' || steps.execute.outcome == 'failure') }}
         env:
           PYTHONPATH: ${{ github.workspace }}/modules/ci/src:${{ github.workspace }}/modules/merge-policy/src
@@ -80,6 +88,14 @@ jobs:
           python -P -m cad_reference_ci.ci --root consumer
           --verify-consumer-result --request "$RUNNER_TEMP/independent-plan.json"
           --evidence "$RUNNER_TEMP/consumer-result"
+      - name: Verify independent fixture expectations
+        if: ${{ always() && steps.verify_result.outcome == 'success' }}
+        run: >-
+          python -P verification/fixtures/lib/test/hosted/verify.py
+          --consumer consumer --runtime "$GITHUB_WORKSPACE"
+          --plan "$RUNNER_TEMP/independent-plan.json"
+          --result "$RUNNER_TEMP/consumer-result"
+          --output "$RUNNER_TEMP/hosted-verification.json"
       - name: Retain current trial evidence
         if: always()
         uses: actions/upload-artifact@v7
@@ -88,4 +104,5 @@ jobs:
           path: |
             ${{ runner.temp }}/consumer-result/
             ${{ runner.temp }}/independent-plan.json
+            ${{ runner.temp }}/hosted-verification.json
           if-no-files-found: warn
