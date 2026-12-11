@@ -8,6 +8,20 @@ Verify actual GitHub EXP push events execute the existing installed CI entrypoin
 
 Use the existing test repository EXP ref (preserve its history; do not modify MAIN or DEV). Project files are the exact bytes from `fixtures/lib/root/`; place them at the repository root. Add a tracked `modules/README.md` to represent an empty shared-module inventory, and copy the [trial workflow](hosted/ci.yml) to `.github/workflows/ci.yml`. No local test runner or additional product configuration belongs inside the consumer checkout. Pin the already independently verified reference revision in the workflow. Use actual push event inputs, complete history, no persisted credentials, one runner, external installed runtime and external result directory.
 
+## Reproduce the EXP baseline
+
+Prepare the complete standalone tree locally from a committed test repository revision. The preparation action copies only the tracked library fixture files, the empty shared-module marker and the maintained workflow template; it replaces the two explicit SHA pins with the supplied reference and verification revisions. The verification revision must be the exact source revision from which the fixture and verifier are taken. The output must be a new directory outside the control checkout. No Git reference is changed and no network request is made.
+
+From a clean test repository checkout, with a known verified reference revision:
+
+```text
+python fixtures/lib/test/hosted/prepare.py --reference-sha <reference SHA> --output <new directory outside checkout>
+```
+
+Record the generated file inventory and the source/verification SHA. Inspect the complete tree before applying it as a new fast-forward commit on the existing EXP ref; never force-push. A successful preparation does not authorize a push or establish hosted acceptance. The maintained template contains the pins of the original evidence; they are not permanent dependencies after preparation. Cancellation is a separate trial using the same baseline.
+
+The routine Scenario suite verifies preparation on a disposable Git repository, including exact committed bytes, deterministic pin replacement, rejection of dirty fixture inputs, existing/inside output and invalid reference SHA. It never pushes to EXP.
+
 ## Cases
 
 | Case | Expected results |
