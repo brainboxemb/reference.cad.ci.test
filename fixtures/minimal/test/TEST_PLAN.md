@@ -40,6 +40,8 @@ The Scenario YAML files are the exact inputs and expectations. [scenario.py](sce
 
 ## Event and change evidence
 
+Implementation: [test_changes.py — ChangePlanningTests](verification/test_changes.py).
+
 Run the installed `cad_reference_ci.ci.plan_changes` entrypoint against a disposable Git repository created by independent verification. Create a base commit, diverging base and PR commits, a real two-parent merge, a rename from executable YAML to Markdown, a deleted test and an empty commit. Supply the actual commit IDs in small GitHub-shaped event payloads, with a fixed test repository ID and branch refs. Expected paths are specified independently from the diff command. Patch the installed product test process boundary and assert zero calls for every case; Git commands run for real. Verify the import origin is the installed minimal consumer.
 
 | Case | Expected |
@@ -61,6 +63,8 @@ These cases cover the source/changed-path portion of CI-01 and CI-03 only. They 
 
 ## Module ownership selection
 
+Implementation: [test_changes.py — ModulePlanningTests](verification/test_changes.py).
+
 Use the installed minimal consumer inventory without changing the reference files. The installed CI planner must return these independent selections:
 
 | Paths | Selected modules | Reason |
@@ -75,6 +79,8 @@ Use the installed minimal consumer inventory without changing the reference file
 Check the exact plan and all excluded reasons and assert no dependency setup or product process. Invalid paths are rejected. The independent standalone host test also checks verified empty changed paths with the actual installed library and tool entrypoints; no host-result directory is created and the sole owner has ROOT_UNCHANGED.
 
 ## Required and requested host scope
+
+Implementation: [test_host_scope.py](../../../_local_root/modules/ci/tests/test_host_scope.py).
 
 Use the installed planner with the aggregate fixture and with its standalone minimal consumer. The actual fixture ci.yml declarations enable ordinary host checks for lib and tool and disable them for minimal (explicit Jobs) and CAD (model work). Existing explicit test actions are not changed.
 
@@ -93,6 +99,8 @@ Use the installed planner with the aggregate fixture and with its standalone min
 Use a disposable copy of the actual consumer configuration for variants; retain installed import origin and assert no dependency setup or product process. Check exact required/effective flags, request statuses and reasons independently. This is read-only planning; no hosted route authorization or actual hosted scope execution is claimed.
 
 ## Integrated consumer planning
+
+Implementation: [test_consumer_plan.py — ConsumerPlanAcceptance](verification/test_consumer_plan.py).
 
 Copy the actual aggregate fixture configuration, product roots and installed shared modules to a disposable Git checkout. Commit an initial state and a library-only source change, then make a real two-parent merge. Use the installed full-snapshot CI entrypoint and merge-policy module. Patch only the external product test and dependency setup boundaries.
 
