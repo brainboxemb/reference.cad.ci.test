@@ -6,9 +6,11 @@ import json
 import os
 from pathlib import Path
 import platform
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -357,6 +359,52 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
         run.assert_called_once()
         self.assertTrue((self.output / "consumer-plan.json").is_file())
         self.assertFalse((self.output / "consumer-result.json").exists())
+
+    @unittest.skipUnless(os.name == "posix", "POSIX process-group interruption")
+    def test_real_cli_interruption_leaves_no_completed_evidence(self):
+        path = "fixtures/lib/root/tests/test_library.py"
+        source = (
+            "import os\n"
+            "from pathlib import Path\n"
+            "import time\n"
+            "import unittest\n"
+            "class Waiting(unittest.TestCase):\n"
+            "    def test_wait(self):\n"
+            "        Path(os.environ['CANCEL_STARTED']).write_text('started')\n"
+            "        time.sleep(30)\n"
+        )
+        plan, event = self._policy_candidate({path: source}, draft=True)
+        started = self.output.parent / "cancel-started"
+        request = self.output.parent / "plan.json"
+        request.write_text(json.dumps(plan), encoding="utf-8")
+        env = self._trusted_env(event, CANCEL_STARTED=str(started))
+        process = subprocess.Popen(
+            [sys.executable, "-P", "-m", "cad_reference_ci.ci",
+             "--root", str(self.root), "--run-consumer", "--request", str(request),
+             "--output", str(self.output)],
+            cwd=self.output.parent, env=env, start_new_session=True,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            deadline = time.monotonic() + 10
+            while not started.exists() and process.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.02)
+            self.assertTrue(started.exists(), "selected test did not start")
+            self.assertIsNone(process.poll())
+            os.killpg(process.pid, signal.SIGTERM)
+            self.assertEqual(-signal.SIGTERM, process.wait(timeout=5))
+        finally:
+            # Reap the parent and remove any remaining child in this test-only group.
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.wait(timeout=5)
+        for name in ("consumer-plan.json", "policy.json", "setup.json"):
+            self.assertTrue((self.output / name).is_file())
+        self.assertFalse((self.output / "consumer-result.json").exists())
+        self.assertFalse((self.output / "checks/project/lib/result.json").exists())
+        with self.assertRaises(ConfigError):
+            self._verify_completed(plan, event)
 
     def test_source_change_during_execution_cannot_produce_completed_summary(self):
         event = self._pr()

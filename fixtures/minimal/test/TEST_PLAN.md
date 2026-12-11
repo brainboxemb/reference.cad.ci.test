@@ -177,6 +177,7 @@ Use the installed top-level `run_consumer` entrypoint on the same real aggregate
 | Earlier plan, setup or owner receipt is deleted, altered or replaced by a symlink during a process | Reject completion; no final result. |
 | Unexpected output file appears during a process | Reject completion; no final result. |
 | Read-only completed-result verification | Independently supplied plan and event, exact receipt byte inventory, setup and per-owner identities and statuses, aggregate and timing verified; valid failed execution is still a consistent record. Missing/extra/symlinked/modified file, mismatched plan or event, invalid receipt state or recalculated inconsistent aggregate reject. No product process or output write. |
+| Actual local interruption (POSIX) | Run the installed CLI against a committed library test that signals entry and waits. Terminate the isolated CLI process group after entry, reap the child, retain partial plan/policy/setup evidence, and require absence of a completed summary. Read-only result verification rejects partial output. This is not a GitHub cancellation or process-tree cleanup implementation. |
 | Candidate source changes during execution | No completed summary; cannot report successful execution. |
 | Hidden index state or ignored files in the isolated checkout | Reject before setup/process/output mutation; a process that introduces them invalidates completion. |
 | A selected test file exists but discovers no tests | Existing unittest invocation reports failure; no successful summary. |

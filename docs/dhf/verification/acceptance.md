@@ -34,7 +34,7 @@ The LOG check uses the real plans and receipts produced by this run, not downloa
 
 ## Execution
 
-PR Checks use one runner, one checkout of the selected reference and one Python setup. The entrypoint is [ci.py](../../../_local_root/modules/ci/src/ci.py). It runs the tests above and retains their results. Manual Scenario CI executes only the selected Scenario (or the four finite baseline Scenarios). A real GitHub cancellation or completed-run delivery test is run separately when required; it is not part of routine acceptance.
+PR Checks use one runner, one checkout of the selected reference and one Python setup. The entrypoint is [ci.py](../../../_local_root/modules/ci/src/ci.py). It runs the tests above and retains their results. Manual Scenario CI executes only the selected Scenario (or the four finite baseline Scenarios). The isolated execution suite also interrupts a real local CLI process group on POSIX and verifies partial evidence cannot be accepted. A real GitHub cancellation or completed-run delivery test is run separately when required; it is not part of routine acceptance.
 
 ## Acceptance
 
