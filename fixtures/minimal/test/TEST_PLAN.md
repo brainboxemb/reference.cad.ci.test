@@ -129,6 +129,8 @@ The tests use the exact committed source SHA and compare the selected and exclud
 
 ## PR policy verification
 
+Implementation: [test_consumer_plan.py — ConsumerPlanAcceptance](verification/test_consumer_plan.py).
+
 Using the actual installed consumer planner and disposable Git histories, retain the candidate plan and call `verify_consumer_policy` with independently supplied event identity. No provisioning or product process may start.
 
 | Case | Expected |
@@ -146,6 +148,8 @@ The pilot compares committed metadata, not arbitrary test contents. Changes to t
 
 ## Isolated consumer execution
 
+Implementation: [test_consumer_execution.py — ConsumerExecutionAcceptance](verification/test_consumer_execution.py), using [shared disposable fixture setup](verification/consumer_fixture.py).
+
 Use the installed top-level `run_consumer` entrypoint on the same real aggregate Git fixture as planning. Supply the retained plan and independently supplied event identity. Use a fresh external output directory.
 
 | Case | Expected |
@@ -158,12 +162,14 @@ Use the installed top-level `run_consumer` entrypoint on the same real aggregate
 | Shared dependency setup fails | Selected modules blocked; host checks still attempted; aggregate failure. |
 | Empty verified comparison | No setup/process calls, all exclusions retained, selected count zero. |
 | Altered plan, unauthorized durable policy or existing/inside-checkout output | Reject before setup/process/output mutation. |
+| Earlier plan, setup or owner receipt is deleted, altered or replaced by a symlink during a process | Reject completion; no final result. |
+| Unexpected output file appears during a process | Reject completion; no final result. |
 | Candidate source changes during execution | No completed summary; cannot report successful execution. |
 | Hidden index state or ignored files in the isolated checkout | Reject before setup/process/output mutation; a process that introduces them invalidates completion. |
 | A selected test file exists but discovers no tests | Existing unittest invocation reports failure; no successful summary. |
 | Hosted CLI | Use real event JSON and environment and a retained plan. Actual focused success/failure exits match retained outcomes; invalid event, missing/conflicting arguments, altered or invalid plan reject before output. |
 
-Independently read the retained plan, policy receipt, setup result, per-owner receipts and summary; check exact plan/source/target identities, selected and skipped IDs, exit codes, timing fields and aggregate status. Run the real focused checks separately from the ordered process mocks. No new hosted workflow, publication or live cancellation claim.
+Independently read the retained plan, policy receipt, setup result, per-owner receipts and summary; check exact plan/source/target identities, selected and skipped IDs, exit codes, timing fields and aggregate status. Run the real focused checks separately from the ordered process mocks. The independent acceptance driver retains the actual successful focused library execution directory and a small source/reference identity record as a current-run artifact; do not copy mock results or expected values into that artifact. No new hosted workflow, publication or live cancellation claim.
 
 ## Acceptance and timing
 Baseline runs the four finite scenarios on one runner (four Jobs, seven task receipts, six selected tasks). Measure installation separately from scenario planning, execution and verification. Retain the actual receipts and suite timing. Keep asynchronous LOG and repository-local tests separate. No reference release, product adoption or performance claim until the exact candidate has passed.

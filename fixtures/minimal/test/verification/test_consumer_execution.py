@@ -1,0 +1,363 @@
+"""Verify actual isolated consumer execution and retained owner results."""
+
+import copy
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from cad_reference_ci import ci, runner
+from cad_reference_ci.roots import ConfigError
+
+from consumer_fixture import ConsumerFixture, LIB_PATH, MODULES, PR_REF, REPOSITORY_ID
+
+
+class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
+    def setUp(self):
+        super().setUp()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.output = Path(folder.name) / "run"
+
+    def test_focused_library_executes_real_tests_and_retains_exclusions(self):
+        event = self._pr()
+        plan = self._plan(event)
+        retained = os.environ.get("CONSUMER_EXECUTION_OUTPUT")
+        if retained:
+            self.output = Path(retained).resolve() / "focused-library"
+        with patch.object(runner, "install_dependencies", autospec=True) as setup:
+            result = self._run(plan, event)
+        setup.assert_not_called()
+        rows = self._verify_results(plan, result, "success")
+        self.assertEqual(1, result["selected_count"])
+        self.assertEqual({"project:lib:host-tests"}, {
+            subject for subject, row in rows.items() if row["status"] == "success"})
+        self.assertEqual(0, rows["project:lib:host-tests"]["exit_code"])
+        self.assertEqual("skipped", self._read("setup.json")["status"])
+        if retained:
+            identity = {
+                "schema": 1, "kind": "consumer-execution-example",
+                "test_repository_sha": os.environ["EXPECTED_SOURCE_SHA"],
+                "reference_sha": os.environ["CONSUMER_EXECUTION_REFERENCE_SHA"],
+                "fixture_checkout_sha": self.head,
+                "fixture_tree_sha": self._git("rev-parse", "HEAD^{tree}"),
+                "fixture_target_sha": self.base,
+            }
+            with (self.output.parent / "fixture-identity.json").open("x", encoding="utf-8") as stream:
+                json.dump(identity, stream, indent=2, sort_keys=True)
+                stream.write("\n")
+
+    def test_focused_library_real_failure_records_actual_exit(self):
+        source = (self.root / LIB_PATH).read_text(encoding="utf-8")
+        plan, event = self._policy_candidate({
+            LIB_PATH: source.replace("return width * height", "return width + height"),
+        }, draft=True)
+        result = self._run(plan, event)
+        rows = self._verify_results(plan, result, "failure")
+        self.assertEqual(1, result["selected_count"])
+        self.assertEqual("failure", rows["project:lib:host-tests"]["status"])
+        self.assertEqual(1, rows["project:lib:host-tests"]["exit_code"])
+
+    def test_module_test_only_executes_real_module_tests(self):
+        path = "modules/release/tests/test_snapshot.py"
+        content = (self.root / path).read_text(encoding="utf-8")
+        plan, event = self._policy_candidate(
+            {path: content + "\n# candidate test change\n"},
+            draft=True, start=self.base)
+        result = self._run(plan, event)
+        rows = self._verify_results(plan, result, "success")
+        self.assertEqual(1, result["selected_count"])
+        self.assertEqual({"module:release"}, {
+            subject for subject, row in rows.items() if row["status"] == "success"})
+        self.assertEqual("skipped", self._read("setup.json")["status"])
+
+    def test_ready_scope_runs_every_required_owner_despite_build_only_request(self):
+        plan, event = self._policy_candidate({
+            "fixtures/tool/root/build.yml": "schema: 1\nbranch: issue/work\ntasks: [build]\n",
+        })
+        responses = [None, subprocess.CalledProcessError(7, ["python"]),
+                     FileNotFoundError("python"), None, None, None, None]
+        with patch.object(runner, "install_dependencies", autospec=True) as setup, \
+                patch.object(runner, "execute_python_tests", autospec=True,
+                             side_effect=responses) as run:
+            result = self._run(plan, event)
+        setup.assert_called_once_with(("PyYAML==6.0.2",))
+        self.assertEqual(self._expected_calls(), [
+            (call.args[0], call.args[1], call.kwargs["cwd"])
+            for call in run.call_args_list])
+        rows = self._verify_results(plan, result, "failure")
+        self.assertEqual(7, result["selected_count"])
+        self.assertEqual("success", rows["module:branch-cleanup"]["status"])
+        self.assertEqual(7, rows["module:ci"]["exit_code"])
+        self.assertEqual("PROCESS_START_ERROR", rows["module:merge-policy"]["result_reason"])
+        self.assertIsNone(rows["module:merge-policy"]["exit_code"])
+        self.assertEqual("success", rows["module:release"]["status"])
+        self.assertEqual("success", rows["project:lib:host-tests"]["status"])
+        self.assertEqual("success", rows["project:tool:host-tests"]["status"])
+        self.assertEqual("success", self._read("setup.json")["status"])
+
+    def test_shared_setup_failure_blocks_modules_but_not_host_checks(self):
+        event = self._pr(draft=False)
+        plan = self._plan(event)
+        with patch.object(runner, "install_dependencies", autospec=True,
+                          side_effect=subprocess.CalledProcessError(5, ["pip"])) as setup, \
+                patch.object(runner, "execute_python_tests", autospec=True) as run:
+            result = self._run(plan, event)
+        setup.assert_called_once_with(("PyYAML==6.0.2",))
+        self.assertEqual(self._expected_calls()[-2:], [
+            (call.args[0], call.args[1], call.kwargs["cwd"])
+            for call in run.call_args_list])
+        rows = self._verify_results(plan, result, "failure")
+        self.assertEqual(5, self._read("setup.json")["exit_code"])
+        for module in MODULES:
+            self.assertEqual("blocked", rows[f"module:{module}"]["status"])
+            self.assertIsNone(rows[f"module:{module}"]["exit_code"])
+        for project in ("lib", "tool"):
+            self.assertEqual("success", rows[f"project:{project}:host-tests"]["status"])
+
+    def test_empty_comparison_retains_exclusions_without_process_calls(self):
+        plan, event = self._policy_candidate({}, draft=True, start=self.base)
+        self.assertEqual([], plan["source"]["changed_paths"])
+        with patch.object(runner, "install_dependencies", autospec=True) as setup, \
+                patch.object(runner, "execute_python_tests", autospec=True) as run:
+            result = self._run(plan, event)
+        setup.assert_not_called()
+        run.assert_not_called()
+        rows = self._verify_results(plan, result, "success")
+        self.assertEqual(0, result["selected_count"])
+        self.assertEqual({"skipped"}, {row["status"] for row in rows.values()})
+
+    def test_invalid_plan_policy_and_output_reject_before_execution(self):
+        event = self._pr()
+        plan = self._plan(event)
+        weakened = copy.deepcopy(plan)
+        weakened["host_checks"]["include"] = []
+        with patch.object(runner, "install_dependencies", autospec=True) as setup, \
+                patch.object(runner, "execute_python_tests", autospec=True) as run:
+            with self.assertRaisesRegex(ConfigError, "digest mismatch"):
+                self._run(weakened, event)
+            self.assertFalse(self.output.exists())
+            with self.assertRaisesRegex(ConfigError, "outside the checkout"):
+                self._run(plan, event, output=self.root / "build")
+            self.assertFalse((self.root / "build").exists())
+            self.output.mkdir()
+            with self.assertRaisesRegex(ConfigError, "must be new"):
+                self._run(plan, event)
+            self.assertEqual([], list(self.output.iterdir()))
+            self.output.rmdir()
+            path = "fixtures/tool/root/ci.yml"
+            config = (self.root / path).read_text(encoding="utf-8")
+            candidate, changed_event = self._policy_candidate({
+                path: config.replace("host_tests: true", "host_tests: false"),
+            })
+            with self.assertRaisesRegex(ConfigError, "unapproved durable policy change"):
+                self._run(candidate, changed_event)
+            self.assertFalse(self.output.exists())
+        setup.assert_not_called()
+        run.assert_not_called()
+
+    def test_source_change_during_execution_cannot_produce_completed_summary(self):
+        event = self._pr()
+        plan = self._plan(event)
+
+        def mutate(*args, **kwargs):
+            with (self.root / LIB_PATH).open("a", encoding="utf-8") as stream:
+                stream.write("\n# unexpected source change\n")
+
+        with patch.object(runner, "execute_python_tests", autospec=True,
+                          side_effect=mutate) as run:
+            with self.assertRaisesRegex(ConfigError, "clean checkout"):
+                self._run(plan, event)
+        run.assert_called_once()
+        self.assertTrue((self.output / "consumer-plan.json").is_file())
+        self.assertFalse((self.output / "consumer-result.json").exists())
+        self.assertFalse((self.output / "checks/project/lib/result.json").exists())
+
+    def test_isolated_execution_rejects_hidden_index_and_ignored_files(self):
+        event = self._pr()
+        plan = self._plan(event)
+        with patch.object(runner, "install_dependencies", autospec=True) as setup, \
+                patch.object(runner, "execute_python_tests", autospec=True) as run:
+            for flag in ("assume-unchanged", "skip-worktree"):
+                with self.subTest(flag=flag):
+                    self._git("update-index", "--" + flag, LIB_PATH)
+                    try:
+                        self.assertEqual("", self._git("status", "--porcelain"))
+                        with self.assertRaisesRegex(ConfigError, "ordinary tracked index entries"):
+                            self._run(plan, event)
+                        self.assertFalse(self.output.exists())
+                    finally:
+                        self._git("update-index", "--no-" + flag, LIB_PATH)
+            ignored = "fixtures/lib/root/tests/ignored.py"
+            with (self.root / ".git/info/exclude").open("a", encoding="utf-8") as stream:
+                stream.write(f"\n/{ignored}\n")
+            (self.root / ignored).write_text("import unittest\n", encoding="utf-8")
+            self.assertEqual("", self._git("status", "--porcelain"))
+            with self.assertRaisesRegex(ConfigError, "without ignored files"):
+                self._run(plan, event)
+            self.assertFalse(self.output.exists())
+        setup.assert_not_called()
+        run.assert_not_called()
+
+    def test_index_state_change_during_execution_invalidates_completion(self):
+        event = self._pr()
+        plan = self._plan(event)
+
+        def hide(*args, **kwargs):
+            self._git("update-index", "--assume-unchanged", LIB_PATH)
+
+        with patch.object(runner, "execute_python_tests", autospec=True,
+                          side_effect=hide) as run:
+            with self.assertRaisesRegex(ConfigError, "ordinary tracked index entries"):
+                self._run(plan, event)
+        run.assert_called_once()
+        self.assertTrue((self.output / "consumer-plan.json").is_file())
+        self.assertFalse((self.output / "consumer-result.json").exists())
+
+    def test_empty_unittest_discovery_does_not_report_success(self):
+        plan, event = self._policy_candidate({
+            "fixtures/lib/root/tests/test_library.py": "import unittest\n",
+        }, draft=True)
+        result = self._run(plan, event)
+        rows = self._verify_results(plan, result, "failure")
+        self.assertEqual("failure", rows["project:lib:host-tests"]["status"])
+        self.assertNotEqual(0, rows["project:lib:host-tests"]["exit_code"])
+
+    def test_hosted_cli_executes_exact_retained_plan_and_returns_actual_status(self):
+        event = self._pr()
+        plan = self._plan(event)
+        completed = self._run_cli(plan, event)
+        self.assertEqual(0, completed.returncode, completed.stderr)
+        rows = self._verify_results(plan, self._read("consumer-result.json"), "success")
+        self.assertEqual("success", rows["project:lib:host-tests"]["status"])
+
+        self.output = self.output.with_name("failed-run")
+        source = (self.root / LIB_PATH).read_text(encoding="utf-8")
+        plan, event = self._policy_candidate({
+            LIB_PATH: source.replace("return width * height", "return width + height"),
+        }, draft=True)
+        completed = self._run_cli(plan, event)
+        self.assertEqual(1, completed.returncode, completed.stderr)
+        rows = self._verify_results(plan, self._read("consumer-result.json"), "failure")
+        self.assertEqual(1, rows["project:lib:host-tests"]["exit_code"])
+
+    def test_hosted_cli_rejects_invalid_context_plan_and_arguments(self):
+        event = self._pr()
+        plan = self._plan(event)
+        altered = copy.deepcopy(plan)
+        altered["host_checks"]["include"] = []
+        completed = self._run_cli(altered, event)
+        self.assertNotEqual(0, completed.returncode)
+        self.assertIn("digest mismatch", completed.stderr)
+        self.assertFalse(self.output.exists())
+        completed = self._run_cli(plan, event, variables={"GITHUB_REPOSITORY_ID": "invalid"})
+        self.assertNotEqual(0, completed.returncode)
+        self.assertIn("invalid hosted repository ID", completed.stderr)
+        self.assertFalse(self.output.exists())
+        completed = self._run_cli(plan, event, extra=["--project", "lib"])
+        self.assertNotEqual(0, completed.returncode)
+        self.assertIn("--run-consumer requires --request and --output only", completed.stderr)
+        self.assertFalse(self.output.exists())
+
+    def test_missing_changed_or_extra_receipts_prevent_completed_result(self):
+        event = self._pr()
+        plan = self._plan(event)
+        parent = self.output.parent
+        for mode, expected in (("missing", "inventory changed"),
+                               ("changed", "evidence changed"),
+                               ("extra", "inventory changed"),
+                               ("symlink", "invalid consumer evidence file")):
+            with self.subTest(mode=mode):
+                self.output = parent / mode
+
+                def damage(*args, **kwargs):
+                    if mode == "missing":
+                        (self.output / "consumer-plan.json").unlink()
+                    elif mode == "changed":
+                        (self.output / "setup.json").write_text("{}\n", encoding="utf-8")
+                    elif mode == "extra":
+                        (self.output / "unexpected.json").write_text("{}\n", encoding="utf-8")
+                    else:
+                        receipt = self.output / "checks/module/release/result.json"
+                        receipt.unlink()
+                        receipt.symlink_to(self.output / "policy.json")
+
+                with patch.object(runner, "execute_python_tests", autospec=True,
+                                  side_effect=damage) as run:
+                    with self.assertRaisesRegex(ConfigError, expected):
+                        self._run(plan, event)
+                run.assert_called_once()
+                self.assertFalse((self.output / "consumer-result.json").exists())
+
+    def _run_cli(self, plan, event, *, variables=None, extra=()):
+        request = self.output.parent / "request.json"
+        event_path = self.output.parent / "event.json"
+        request.write_text(json.dumps(plan), encoding="utf-8")
+        event_path.write_text(json.dumps(event), encoding="utf-8")
+        env = dict(os.environ, GITHUB_EVENT_PATH=str(event_path),
+                   GITHUB_EVENT_NAME="pull_request", GITHUB_SHA=self.policy_event_sha,
+                   GITHUB_REPOSITORY_ID=str(REPOSITORY_ID), GITHUB_REF=PR_REF,
+                   PYTHONDONTWRITEBYTECODE="1")
+        env.update(variables or {})
+        args = [sys.executable, "-m", "cad_reference_ci.ci",
+                "--root", str(self.root), "--run-consumer",
+                "--request", str(request), "--output", str(self.output), *extra]
+        return subprocess.run(args, cwd=self.root, env=env, text=True, capture_output=True)
+
+    def _run(self, plan, event, *, output=None):
+        return ci.run_consumer(
+            self.root, plan, "pull_request", event, event_sha=self.policy_event_sha,
+            repository_id=REPOSITORY_ID, source_ref=PR_REF, output=output or self.output)
+
+    def _read(self, path):
+        return json.loads((self.output / path).read_text(encoding="utf-8"))
+
+    def _verify_results(self, plan, result, conclusion):
+        self.assertEqual(plan, self._read("consumer-plan.json"))
+        self.assertEqual(result, self._read("consumer-result.json"))
+        self.assertEqual(conclusion, result["conclusion"])
+        policy_receipt = self._read("policy.json")
+        identity = {"source_sha": plan["source"]["checkout_sha"],
+                    "plan_sha256": plan["plan_sha256"],
+                    "policy_target_sha": plan["source"]["target_sha"]}
+        self.assertEqual(identity["plan_sha256"], policy_receipt["plan_sha256"])
+        self.assertEqual(identity["policy_target_sha"], policy_receipt["target_sha"])
+        for record in (result, self._read("setup.json")):
+            for field, value in identity.items():
+                self.assertEqual(value, record[field])
+            self.assertGreaterEqual(record["elapsed_seconds"], 0)
+        expected = {row["subject"]: row for row in plan["modules"]["decisions"]}
+        expected.update({f"project:{row['project']}:host-tests": row
+                         for row in plan["host_checks"]["decisions"]})
+        receipts = {}
+        for reference in result["checks"]:
+            subject = reference["subject"]
+            row = self._read(reference["receipt"])
+            self.assertEqual(subject, row["subject"])
+            self.assertEqual(reference["status"], row["status"])
+            self.assertEqual(expected[subject]["selected"], row["selected"])
+            self.assertEqual(expected[subject]["reason"], row["selection_reason"])
+            for field, value in identity.items():
+                self.assertEqual(value, row[field])
+            self.assertGreaterEqual(row["elapsed_seconds"], 0)
+            if not row["selected"]:
+                self.assertEqual("skipped", row["status"])
+                self.assertIsNone(row["exit_code"])
+                self.assertEqual(0, row["elapsed_seconds"])
+            self.assertNotIn(subject, receipts)
+            receipts[subject] = row
+        self.assertEqual(set(expected), set(receipts))
+        return receipts
+
+    def _expected_calls(self):
+        expected = [(self.root / "modules" / name / "src",
+                     self.root / "modules" / name / "tests", self.root)
+                    for name in MODULES]
+        for name in ("lib", "tool"):
+            root = self.root / "fixtures" / name / "root"
+            expected.append((root / "src", root / "tests", root))
+        return expected

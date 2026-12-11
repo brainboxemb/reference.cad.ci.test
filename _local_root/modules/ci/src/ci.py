@@ -111,9 +111,11 @@ def main():
               pythonpath=("fixtures/minimal/root/modules/ci/src",))
         tests("test_changes.py", directory="fixtures/minimal/test/verification",
               pythonpath=("fixtures/minimal/root/modules/ci/src",))
-        tests("test_consumer_plan.py", directory="fixtures/minimal/test/verification",
+        tests("test_consumer_*.py", directory="fixtures/minimal/test/verification",
               pythonpath=("fixtures/minimal/root/modules/ci/src",
-                          "fixtures/minimal/root/modules/merge-policy/src"))
+                          "fixtures/minimal/root/modules/merge-policy/src"),
+              CONSUMER_EXECUTION_OUTPUT=str(ROOT / "consumer-execution"),
+              CONSUMER_EXECUTION_REFERENCE_SHA=revision)
         for fixture in ("lib", "tool", "cad", "minimal"):
             python("-m", "cad_reference_ci.ci", "--projects", "--scope", "test",
                    "--evidence", "build/host-plan.json", cwd=ROOT / "fixtures" / fixture / "root",

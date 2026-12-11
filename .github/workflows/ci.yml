@@ -110,6 +110,13 @@ jobs:
           name: scenario-suite-${{ github.run_id }}-a${{ github.run_attempt }}
           path: scenario-output/
           if-no-files-found: warn
+      - name: Retain isolated consumer execution
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: consumer-execution-${{ github.run_id }}-a${{ github.run_attempt }}
+          path: consumer-execution/
+          if-no-files-found: warn
       - name: Retain acceptance timing
         if: always()
         uses: actions/upload-artifact@v7
