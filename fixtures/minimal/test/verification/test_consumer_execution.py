@@ -1,6 +1,7 @@
 """Verify actual isolated consumer execution and retained owner results."""
 
 import copy
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -38,6 +39,7 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
             subject for subject, row in rows.items() if row["status"] == "success"})
         self.assertEqual(0, rows["project:lib:host-tests"]["exit_code"])
         self.assertEqual("skipped", self._read("setup.json")["status"])
+        self.assertEqual(result, self._verify_completed(plan, event))
         if retained:
             identity = {
                 "schema": 1, "kind": "consumer-execution-example",
@@ -61,6 +63,7 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
         self.assertEqual(1, result["selected_count"])
         self.assertEqual("failure", rows["project:lib:host-tests"]["status"])
         self.assertEqual(1, rows["project:lib:host-tests"]["exit_code"])
+        self.assertEqual(result, self._verify_completed(plan, event))
 
     def test_module_test_only_executes_real_module_tests(self):
         path = "modules/release/tests/test_snapshot.py"
@@ -123,6 +126,7 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
             self.assertEqual(0, rows[f"module:{module}"]["exit_code"])
         for project in ("lib", "tool"):
             self.assertEqual("success", rows[f"project:{project}:host-tests"]["status"])
+        self.assertEqual(result, self._verify_completed(plan, event))
 
     def test_focused_dependency_owner_sets_up_once_and_blocks_on_failure(self):
         path = "modules/ci/tests/test_ci.py"
@@ -321,6 +325,10 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
         self.assertEqual("success", rows["project:lib:host-tests"]["status"])
         self.assertEqual(1, self._read("consumer-result.json")["selected_count"])
         self.assertEqual(raw, request.read_bytes())
+        verified = self._trusted_cli(env, "--verify-consumer-result", "--request", str(request),
+                                     "--evidence", str(self.output))
+        self.assertEqual(0, verified.returncode, verified.stderr)
+        self.assertEqual(self._read("consumer-result.json"), json.loads(verified.stdout))
         self.assertFalse(sentinel.exists())
 
     def test_plan_file_handoff_rejects_reuse_inside_checkout_and_invalid_context(self):
@@ -389,6 +397,74 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
         self.assertIn("--run-consumer requires --request and --output only", completed.stderr)
         self.assertFalse(self.output.exists())
 
+    def test_completed_result_verifier_rejects_damaged_or_inconsistent_records(self):
+        event = self._pr()
+        plan = self._plan(event)
+        with patch.object(runner, "execute_python_tests", autospec=True) as run:
+            result = self._run(plan, event)
+        run.assert_called_once()
+        summary = self.output / "consumer-result.json"
+        receipt = self.output / "checks/project/lib/result.json"
+        original_summary, original_receipt = summary.read_bytes(), receipt.read_bytes()
+        with patch.object(runner, "execute_python_tests", autospec=True) as run, \
+                patch.object(runner, "install_dependencies", autospec=True) as setup:
+            self.assertEqual(result, self._verify_completed(plan, event))
+            for mode in ("missing", "extra", "modified", "symlink", "wrong-status",
+                         "wrong-code", "wrong-time", "wrong-identity", "wrong-aggregate",
+                         "missing-summary"):
+                with self.subTest(mode=mode):
+                    try:
+                        if mode == "missing":
+                            receipt.unlink()
+                        elif mode == "extra":
+                            (self.output / "extra.json").write_text("{}")
+                        elif mode == "modified":
+                            receipt.write_bytes(original_receipt + b"\n")
+                        elif mode == "symlink":
+                            receipt.unlink()
+                            receipt.symlink_to(self.output / "policy.json")
+                        elif mode == "missing-summary":
+                            summary.unlink()
+                        elif mode == "wrong-aggregate":
+                            changed = copy.deepcopy(result)
+                            changed["conclusion"] = "failure"
+                            summary.write_text(json.dumps(changed))
+                        else:
+                            row = json.loads(original_receipt)
+                            if mode == "wrong-status":
+                                row.update(status="skipped", exit_code=None, elapsed_seconds=0.0,
+                                           result_reason="NOT_SELECTED")
+                            elif mode == "wrong-code":
+                                row["exit_code"] = 1
+                            elif mode == "wrong-time":
+                                row["elapsed_seconds"] = -1
+                            else:
+                                row["plan_sha256"] = "0" * 64
+                            data = json.dumps(row).encode()
+                            receipt.write_bytes(data)
+                            changed = copy.deepcopy(result)
+                            changed["evidence"]["checks/project/lib/result.json"] = {
+                                "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+                            }
+                            if mode == "wrong-status":
+                                for check in changed["checks"]:
+                                    if check["subject"] == "project:lib:host-tests":
+                                        check["status"] = "skipped"
+                            summary.write_text(json.dumps(changed))
+                        with self.assertRaises(ConfigError):
+                            self._verify_completed(plan, event)
+                    finally:
+                        if receipt.is_symlink():
+                            receipt.unlink()
+                        receipt.write_bytes(original_receipt)
+                        summary.write_bytes(original_summary)
+                        (self.output / "extra.json").unlink(missing_ok=True)
+            self.assertEqual(result, self._verify_completed(plan, event))
+            with self.assertRaises(ConfigError):
+                self._verify_completed(plan, self._pr(draft=False))
+        run.assert_not_called()
+        setup.assert_not_called()
+
     def test_missing_changed_or_extra_receipts_prevent_completed_result(self):
         event = self._pr()
         plan = self._plan(event)
@@ -418,6 +494,11 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
                         self._run(plan, event)
                 run.assert_called_once()
                 self.assertFalse((self.output / "consumer-result.json").exists())
+
+    def _verify_completed(self, plan, event):
+        return ci.verify_consumer_result(
+            self.root, plan, "pull_request", event, event_sha=self.policy_event_sha,
+            repository_id=REPOSITORY_ID, source_ref=PR_REF, output=self.output)
 
     def _trusted_env(self, event, **variables):
         event_path = self.output.parent / "event.json"
@@ -462,6 +543,13 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
     def _verify_results(self, plan, result, conclusion):
         self.assertEqual(plan, self._read("consumer-plan.json"))
         self.assertEqual(result, self._read("consumer-result.json"))
+        expected_files = {p.relative_to(self.output).as_posix(): p for p in self.output.rglob("*")
+                          if p.is_file() and p.name != "consumer-result.json"}
+        self.assertEqual(set(expected_files), set(result["evidence"]))
+        for name, path in expected_files.items():
+            raw = path.read_bytes()
+            self.assertEqual({"bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()},
+                             result["evidence"][name])
         self.assertEqual(conclusion, result["conclusion"])
         policy_receipt = self._read("policy.json")
         identity = {"source_sha": plan["source"]["checkout_sha"],

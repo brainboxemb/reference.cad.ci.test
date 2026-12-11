@@ -172,6 +172,7 @@ Use the installed top-level `run_consumer` entrypoint on the same real aggregate
 | Altered plan, unauthorized durable policy or existing/inside-checkout output | Reject before setup/process/output mutation. |
 | Earlier plan, setup or owner receipt is deleted, altered or replaced by a symlink during a process | Reject completion; no final result. |
 | Unexpected output file appears during a process | Reject completion; no final result. |
+| Read-only completed-result verification | Independently supplied plan and event, exact receipt byte inventory, setup and per-owner identities and statuses, aggregate and timing verified; valid failed execution is still a consistent record. Missing/extra/symlinked/modified file, mismatched plan or event, invalid receipt state or recalculated inconsistent aggregate reject. No product process or output write. |
 | Candidate source changes during execution | No completed summary; cannot report successful execution. |
 | Hidden index state or ignored files in the isolated checkout | Reject before setup/process/output mutation; a process that introduces them invalidates completion. |
 | A selected test file exists but discovers no tests | Existing unittest invocation reports failure; no successful summary. |
