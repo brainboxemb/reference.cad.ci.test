@@ -17,7 +17,7 @@ Read [README](README.md), the [Test Plan](docs/dhf/verification/acceptance.md) a
 ## Working practice
 
 - Check repository, branch, revision, approved scope and active issues/PRs before editing.
-- Work on issue branches targeting main; require successful exact-candidate PR Checks and explicit owner authorization for squash integration. No direct source pushes to main. Keep consumer main/dev/exp policy separate.
+- Work on issue branches targeting MAIN; squash-integrate in-scope changes autonomously after successful exact-candidate PR Checks. The owner has granted standing authorization for this reference/test repository workflow (2026-12-11); no separate merge request is required. Verify permanent MAIN after integration. Do not use DEV or push source directly to MAIN. EXP remains optional for isolated sanity tests. Production consumer policy and privileged changes require their own authorization.
 - Run the cheapest reliable tests first, then independent Integration Tests. Use live workflows only to verify behavior that requires them. Preserve accepted evidence and existing data formats unless a migration is approved.
 - Continue through related authorized work and verification without stopping after every small change. Aim for approximately 30 minutes of active work when the environment permits. Stop at a genuine blocker, required decision or execution limit; report actual results, revisions, timings and remaining work. Never claim unattended work.
 - Use plain engineering English in repository content. Use PR Checks, CI Build, Test Plan, Test Results, Test Report, Unit Tests, Integration Tests and Verification; reserve Qualification for formal qualification.
