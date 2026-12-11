@@ -8,6 +8,7 @@
   "modules/ci/src/cad_reference_ci/changes.py",
   "modules/ci/src/cad_reference_ci/ci.py",
   "modules/ci/src/cad_reference_ci/consumer_checks.py",
+  "modules/ci/src/cad_reference_ci/dependencies.py",
   "modules/ci/src/cad_reference_ci/items.py",
   "modules/ci/src/cad_reference_ci/jobs.py",
   "modules/ci/src/cad_reference_ci/module_checks.py",
