@@ -699,6 +699,59 @@ class ConsumerExecutionAcceptance(ConsumerFixture, unittest.TestCase):
         rows = self._verify_results(plan, self._read("consumer-result.json"), "failure")
         self.assertEqual(1, rows["project:lib:host-tests"]["exit_code"])
 
+    def test_single_consumer_cli_runs_focused_success_and_failure(self):
+        event = self._pr()
+        plan = self._plan(event)
+        env = self._trusted_env(event)
+        completed = self._trusted_cli(env, "--consumer", "--output", str(self.output))
+        self.assertEqual(0, completed.returncode, completed.stderr)
+        self.assertEqual(plan, self._read("consumer-plan.json"))
+        result = self._read("consumer-result.json")
+        self.assertEqual(result, json.loads(completed.stdout))
+        self.assertEqual(result, self._verify_completed(plan, event))
+        rows = self._verify_results(plan, result, "success")
+        self.assertEqual("success", rows["project:lib:host-tests"]["status"])
+        repeated = self._trusted_cli(env, "--consumer", "--output", str(self.output))
+        self.assertNotEqual(0, repeated.returncode)
+        self.assertEqual(result, self._read("consumer-result.json"))
+
+        self.output = self.output.with_name("failed-consumer")
+        source = (self.root / LIB_PATH).read_text(encoding="utf-8")
+        plan, event = self._policy_candidate({
+            LIB_PATH: source.replace("return width * height", "return width + height"),
+        }, draft=True)
+        completed = self._trusted_cli(self._trusted_env(event), "--consumer",
+                                      "--output", str(self.output))
+        self.assertEqual(1, completed.returncode, completed.stderr)
+        self.assertEqual(plan, self._read("consumer-plan.json"))
+        result = self._read("consumer-result.json")
+        self.assertEqual(result, self._verify_completed(plan, event))
+        rows = self._verify_results(plan, result, "failure")
+        self.assertEqual(1, rows["project:lib:host-tests"]["exit_code"])
+
+    def test_single_consumer_cli_rejects_policy_context_and_conflicting_arguments(self):
+        event = self._pr()
+        env = self._trusted_env(event)
+        for arguments, context in (
+                (["--consumer"], env),
+                (["--consumer", "--output", str(self.output), "--project", "lib"], env),
+                (["--consumer", "--output", str(self.output), "--request", "plan.json"], env),
+                (["--consumer", "--output", str(self.output)],
+                 dict(env, GITHUB_REPOSITORY_ID="invalid"))):
+            with self.subTest(arguments=arguments):
+                completed = self._trusted_cli(context, *arguments)
+                self.assertNotEqual(0, completed.returncode)
+                self.assertFalse(self.output.exists())
+
+        _, event = self._policy_candidate({
+            "ci.yml": (self.root / "ci.yml").read_text() + "\n# proposed policy\n",
+        })
+        completed = self._trusted_cli(self._trusted_env(event), "--consumer",
+                                      "--output", str(self.output))
+        self.assertNotEqual(0, completed.returncode)
+        self.assertIn("unapproved durable policy change", completed.stderr)
+        self.assertFalse(self.output.exists())
+
     def test_hosted_cli_rejects_invalid_context_plan_and_arguments(self):
         event = self._pr()
         plan = self._plan(event)
