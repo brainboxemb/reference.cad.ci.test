@@ -98,7 +98,13 @@ Copy the actual aggregate fixture configuration, product roots and installed sha
 
 | Case | Expected |
 | --- | --- |
-| Temporary Draft PR issue to dev or exp | Affected scope; library host check only; retain complete source change evidence and conservative module selection |
+| Temporary Draft PR issue to dev or exp | Affected scope; library host check only; no unrelated modules; retain complete source change evidence |
+| Product path explicitly watched by a module | That module and the affected product, not unrelated modules. |
+| Known self-impact module test-only change | Only matching module checks; no required ordinary host checks; complete comparison preserved. |
+| Mixed product and module test change | Union of the product and module checks, with both path reasons. |
+| Shared module source/config or full-impact module test change | Conservative product impact; existing module owner/full-impact selection. |
+| Unknown path, including an unclassified Markdown file | Both planners expand conservatively; no universal documentation exclusion. |
+| Standalone declared product subroot | Only the standalone host check, unless a module explicitly watches the path. |
 | Same PR Ready | Full scope; library and tool host checks, all shared modules |
 | Permanent promotion dev to main, including Draft | Full scope; never affected just because it is a Draft |
 | Permanent push or manual dispatch | Full scope |

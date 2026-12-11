@@ -72,10 +72,11 @@ class ConsumerPlanAcceptance(unittest.TestCase):
                 self.assertEqual(self.head, draft["source"]["checkout_sha"])
                 self.assertEqual(self.base, draft["source"]["comparison_base"])
                 self.assertEqual([{"project": "lib"}], draft["host_checks"]["include"])
-                self.assertEqual([{"module": name} for name in MODULES],
-                                 draft["modules"]["include"])
-                self.assertEqual({"UNOWNED_CHANGE"},
+                self.assertEqual([], draft["modules"]["include"])
+                self.assertEqual({"MODULE_UNCHANGED"},
                                  {row["reason"] for row in draft["modules"]["decisions"]})
+                self.assertEqual([{"path": LIB_PATH, "reason": "PRODUCT_OWNED"}],
+                                 draft["impact"])
                 ready = self._plan(self._pr(target=target, draft=False))
                 self._assert_full(ready)
                 self.assertEqual([LIB_PATH], ready["source"]["changed_paths"])
@@ -263,6 +264,102 @@ class ConsumerPlanAcceptance(unittest.TestCase):
         self.assertEqual("", self._git("status", "--porcelain"))
         with self.assertRaisesRegex(ConfigError, "differs from committed source"):
             self._plan(self._pr())
+
+    def test_product_watch_selects_only_matching_shared_module(self):
+        path = "modules/release/ci.yml"
+        config = (self.root / path).read_text(encoding="utf-8")
+        plan = self._variant([LIB_PATH], baseline_updates={
+            path: config + f"  - {LIB_PATH}\n",
+        })
+        self.assertEqual([{"project": "lib"}], plan["host_checks"]["include"])
+        self.assertEqual([{"module": "release"}], plan["modules"]["include"])
+        self.assertEqual("WATCH_MATCH", next(row["reason"]
+            for row in plan["modules"]["decisions"] if row["subject"] == "module:release"))
+        self.assertEqual([{"path": LIB_PATH, "reason": "PRODUCT_OWNED"}], plan["impact"])
+
+    def test_module_test_only_and_mixed_changes_keep_separate_owner_scope(self):
+        test_path = "modules/release/tests/test_snapshot.py"
+        plan = self._variant([test_path])
+        self.assertEqual([test_path], plan["source"]["changed_paths"])
+        self.assertEqual([{"path": test_path, "reason": "MODULE_TEST_ONLY"}], plan["impact"])
+        self.assertEqual([], plan["host_checks"]["changed_paths"])
+        self.assertEqual([], plan["host_checks"]["include"])
+        self.assertEqual([{"module": "release"}], plan["modules"]["include"])
+        mixed = self._variant([LIB_PATH, test_path])
+        self.assertEqual([LIB_PATH, test_path], mixed["source"]["changed_paths"])
+        self.assertEqual([{"path": LIB_PATH, "reason": "PRODUCT_OWNED"},
+                          {"path": test_path, "reason": "MODULE_TEST_ONLY"}], mixed["impact"])
+        self.assertEqual([LIB_PATH], mixed["host_checks"]["changed_paths"])
+        self.assertEqual([{"project": "lib"}], mixed["host_checks"]["include"])
+        self.assertEqual([{"module": "release"}], mixed["modules"]["include"])
+        ready = self._variant([test_path], draft=False)
+        self._assert_full(ready)
+        self.assertIsNone(ready["impact"])
+
+    def test_shared_source_full_impact_and_unknown_changes_are_conservative(self):
+        path = "modules/release/src/cad_reference_release/snapshot.py"
+        source = self._variant([path])
+        self.assertEqual([{"path": path, "reason": "SHARED_OR_UNKNOWN"}], source["impact"])
+        self.assertEqual([{"project": "lib"}, {"project": "tool"}],
+                         source["host_checks"]["include"])
+        self.assertEqual([{"module": "release"}], source["modules"]["include"])
+        path = "modules/release/ci.yml"
+        config = (self.root / path).read_text(encoding="utf-8")
+        test_path = "modules/release/tests/test_snapshot.py"
+        full = self._variant([test_path], baseline_updates={path: config + "impact: full\n"})
+        self.assertEqual([{"path": test_path, "reason": "SHARED_OR_UNKNOWN"}], full["impact"])
+        self.assertEqual([{"project": "lib"}, {"project": "tool"}],
+                         full["host_checks"]["include"])
+        self.assertEqual([{"module": name} for name in MODULES], full["modules"]["include"])
+        self.assertEqual({"FULL_IMPACT"}, {row["reason"] for row in full["modules"]["decisions"]})
+        unknown = self._variant(["notes.md"])
+        self.assertEqual([{"path": "notes.md", "reason": "SHARED_OR_UNKNOWN"}], unknown["impact"])
+        self.assertEqual([{"project": "lib"}, {"project": "tool"}],
+                         unknown["host_checks"]["include"])
+        self.assertEqual([{"module": name} for name in MODULES], unknown["modules"]["include"])
+
+    def test_standalone_declared_product_subroots_do_not_claim_shared_paths(self):
+        root = self.root / "fixtures/lib/root"
+        updates = {name: (root / name).read_text(encoding="utf-8")
+                   for name in ("ci.yml", "build.yml")}
+        for folder in ("src", "tests"):
+            for path in (root / folder).rglob("*.py"):
+                updates[path.relative_to(root).as_posix()] = path.read_text(encoding="utf-8")
+        product = self._variant(["src/fixture_library.py"], baseline_updates=updates)
+        self.assertEqual([{"path": "src/fixture_library.py", "reason": "PRODUCT_OWNED"}],
+                         product["impact"])
+        self.assertEqual([{"project": "default"}], product["host_checks"]["include"])
+        self.assertEqual([], product["modules"]["include"])
+        unknown = self._variant(["notes.md"], baseline_updates=updates)
+        self.assertEqual([{"path": "notes.md", "reason": "SHARED_OR_UNKNOWN"}],
+                         unknown["impact"])
+        self.assertEqual([{"project": "default"}], unknown["host_checks"]["include"])
+        self.assertEqual([{"module": name} for name in MODULES], unknown["modules"]["include"])
+
+    def _variant(self, paths, *, baseline_updates=None, draft=True):
+        self._git("checkout", "--detach", self.base)
+        base = self.base
+        if baseline_updates:
+            for name, text in baseline_updates.items():
+                target = self.root / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(text, encoding="utf-8")
+            base = self._commit("variant baseline")
+        for name in paths:
+            target = self.root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("a", encoding="utf-8") as stream:
+                stream.write("\n# candidate change\n")
+        head = self._commit("variant candidate")
+        self._git("checkout", "--detach", base)
+        self._git("merge", "--no-ff", "--no-edit", head)
+        merge = self._git("rev-parse", "HEAD")
+        self._git("checkout", "--detach", head)
+        event = self._pr(draft=draft)
+        event["pull_request"]["head"]["sha"] = head
+        event["pull_request"]["base"]["sha"] = base
+        return ci.plan_consumer(self.root, "pull_request", event, event_sha=merge,
+                                repository_id=REPOSITORY_ID, source_ref=PR_REF)
 
     def _verify(self, plan, event):
         return ci.verify_consumer_plan(
