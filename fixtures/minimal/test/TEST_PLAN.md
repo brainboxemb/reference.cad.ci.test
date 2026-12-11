@@ -92,6 +92,24 @@ Use the installed planner with the aggregate fixture and with its standalone min
 
 Use a disposable copy of the actual consumer configuration for variants; retain installed import origin and assert no dependency setup or product process. Check exact required/effective flags, request statuses and reasons independently. This is read-only planning; no hosted route authorization or actual hosted scope execution is claimed.
 
+## Integrated consumer planning
+
+Copy the actual aggregate fixture configuration, product roots and installed shared modules to a disposable Git checkout. Commit an initial state and a library-only source change, then make a real two-parent merge. Use the installed full-snapshot CI entrypoint and merge-policy module. Patch only the external product test and dependency setup boundaries.
+
+| Case | Expected |
+| --- | --- |
+| Temporary Draft PR issue to dev or exp | Affected scope; library host check only; retain complete source change evidence and conservative module selection |
+| Same PR Ready | Full scope; library and tool host checks, all shared modules |
+| Permanent promotion dev to main, including Draft | Full scope; never affected just because it is a Draft |
+| Permanent push or manual dispatch | Full scope |
+| Temporary Draft with unavailable comparison | Affected scope with all enabled owners and all modules, not empty |
+| EXP to MAIN, foreign repository or unknown source | Reject the route before reading product configuration; no dependency setup or product process |
+| Reference-local issue to main | Allowed only by explicit reference-local route policy |
+| Dirty configuration or unsupported declared branch roles | Reject the composed plan |
+| Hosted CLI | Same composed result for a valid event; invalid route exits nonzero and emits no plan |
+
+The tests use the exact committed source SHA and compare the selected and excluded IDs and scope reasons. The full-snapshot plan is read-only, not evidence that tests passed or that a merge is authorized. Do not enable actual hosted execution in this slice.
+
 ## Acceptance and timing
 Baseline runs the four finite scenarios on one runner (four Jobs, seven task receipts, six selected tasks). Measure installation separately from scenario planning, execution and verification. Retain the actual receipts and suite timing. Keep asynchronous LOG and repository-local tests separate. No reference release, product adoption or performance claim until the exact candidate has passed.
 

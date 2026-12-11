@@ -111,6 +111,9 @@ def main():
               pythonpath=("fixtures/minimal/root/modules/ci/src",))
         tests("test_changes.py", directory="fixtures/minimal/test/verification",
               pythonpath=("fixtures/minimal/root/modules/ci/src",))
+        tests("test_consumer_plan.py", directory="fixtures/minimal/test/verification",
+              pythonpath=("fixtures/minimal/root/modules/ci/src",
+                          "fixtures/minimal/root/modules/merge-policy/src"))
         for fixture in ("lib", "tool", "cad", "minimal"):
             python("-m", "cad_reference_ci.ci", "--projects", "--scope", "test",
                    "--evidence", "build/host-plan.json", cwd=ROOT / "fixtures" / fixture / "root",
