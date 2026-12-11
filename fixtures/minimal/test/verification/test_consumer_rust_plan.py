@@ -18,7 +18,7 @@ class CombinedRustPlanningAcceptance(unittest.TestCase):
         self.root = Path(temporary.name)
         for name, data in (
                 ("ci.yml", b"fixture\n"),
-                ("runtime/sources.json", b"{}\n"),
+                ("runtime/sources.json", b'{"revision":"fixture"}\n'),
                 ("patches/rustpython/portable.json", b"{}\n")):
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -74,4 +74,19 @@ class CombinedRustPlanningAcceptance(unittest.TestCase):
                     self.assertEqual(expected_packages, inputs["linux_packages"])
                     self.assertEqual(expected_artifacts, inputs["artifact_paths"])
                     self.assertTrue(inputs["rust_enabled"])
+                    shared = runner.plan_shared_input_cache(
+                        self.root, config, actions, inputs["cache_paths"])
+                    expected_shared = {
+                        "fast": ("", []),
+                        "validation-worker-extended-platform": (
+                            "1870916475ee129c6d2c23779dfa9267d2b7c6666c84e5874aa4bb5b69ce9ea7",
+                            [".cache/python-sources"]),
+                        "assistant-preview": (
+                            "12b7f37db13925d6452c22171b617e46d7f21b3341600ada98e9b87e284d3fdc",
+                            [".cache/validation-worker-targets"]),
+                        "assistant-preview-win": (
+                            "12b7f37db13925d6452c22171b617e46d7f21b3341600ada98e9b87e284d3fdc",
+                            [".cache/validation-worker-targets"]),
+                    }[expected_profile]
+                    self.assertEqual(expected_shared, shared)
         process.assert_not_called()
