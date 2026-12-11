@@ -127,6 +127,23 @@ Copy the actual aggregate fixture configuration, product roots and installed sha
 
 The tests use the exact committed source SHA and compare the selected and excluded IDs and scope reasons. Compare the configuration mapping with independently enumerated fixture paths and Git blob bytes; compute the canonical JSON digest independently. Use real Git index flags and ignored files to exercise cases where ordinary status alone is insufficient. The full-snapshot plan is read-only, not evidence that tests passed or that a merge is authorized. Do not enable actual hosted execution in this slice.
 
+## PR policy verification
+
+Using the actual installed consumer planner and disposable Git histories, retain the candidate plan and call `verify_consumer_policy` with independently supplied event identity. No provisioning or product process may start.
+
+| Case | Expected |
+| --- | --- |
+| Ordinary product change, exact PR target | Verified policy paths and target SHA bound to the retained plan digest. |
+| Branch-matched build.yml request differs | Allowed; required selection cannot be removed. |
+| Candidate host_tests disabled or configured test root changed | Candidate can be planned; policy gate rejects. |
+| Candidate removes declared project or adds/removes shared module | Reject even if the remaining candidate inventory is internally valid. |
+| Module watch/impact or pyproject changed | Reject changed durable policy. |
+| Divergent target policy with head checkout | Reject even when the candidate agrees with the older merge base. |
+| Exact synthetic merge checkout | Compare with event target, not head or merge base. |
+| Missing target object, non-PR event, or modified retained plan | Reject; no product process. |
+
+The pilot compares committed metadata, not arbitrary test contents. Changes to trusted workflow implementation, approval of durable policy changes and push/manual execution require separate design and verification.
+
 ## Acceptance and timing
 Baseline runs the four finite scenarios on one runner (four Jobs, seven task receipts, six selected tasks). Measure installation separately from scenario planning, execution and verification. Retain the actual receipts and suite timing. Keep asynchronous LOG and repository-local tests separate. No reference release, product adoption or performance claim until the exact candidate has passed.
 

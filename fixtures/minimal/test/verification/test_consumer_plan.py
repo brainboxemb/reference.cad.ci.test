@@ -49,6 +49,7 @@ class ConsumerPlanAcceptance(unittest.TestCase):
         self._git("checkout", "main")
         self._git("merge", "--no-ff", "--no-edit", self.head)
         self.merge = self._git("rev-parse", "HEAD")
+        self.policy_event_sha = self.merge
         self._git("checkout", "--detach", self.head)
         self.assertTrue(Path(ci.__file__).resolve().is_relative_to(
             CONSUMER / "modules/ci/src"))
@@ -335,6 +336,131 @@ class ConsumerPlanAcceptance(unittest.TestCase):
                          unknown["impact"])
         self.assertEqual([{"project": "default"}], unknown["host_checks"]["include"])
         self.assertEqual([{"module": name} for name in MODULES], unknown["modules"]["include"])
+
+    def test_policy_gate_binds_exact_target_and_all_durable_paths(self):
+        event = self._pr()
+        plan = self._plan(event)
+        receipt = self._policy(plan, event)
+        self.assertEqual(self.base, receipt["target_sha"])
+        self.assertEqual(plan["plan_sha256"], receipt["plan_sha256"])
+        expected = ["ci.yml"]
+        expected.extend(f"fixtures/{name}/root/ci.yml"
+                        for name in ("cad", "lib", "minimal", "tool"))
+        expected.extend(f"modules/{name}/{file}" for name in MODULES
+                        for file in ("ci.yml", "pyproject.toml"))
+        self.assertEqual(sorted(expected), receipt["verified_paths"])
+        self._git("checkout", "--detach", self.merge)
+        self.assertEqual(self.base, self._policy(self._plan(event), event)["target_sha"])
+
+    def test_policy_gate_allows_build_request_but_not_host_disable(self):
+        build = "fixtures/tool/root/build.yml"
+        plan, event = self._policy_candidate({build: "schema: 1\nbranch: issue/work\ntasks: [build]\n"})
+        self.assertEqual([{"project": "lib"}, {"project": "tool"}],
+                         plan["host_checks"]["include"])
+        self.assertNotIn(build, self._policy(plan, event)["verified_paths"])
+        path = "fixtures/tool/root/ci.yml"
+        text = (self.root / path).read_text(encoding="utf-8")
+        plan, event = self._policy_candidate({path: text.replace("host_tests: true", "host_tests: false")})
+        self.assertEqual([{"project": "lib"}], plan["host_checks"]["include"])
+        with self.assertRaisesRegex(ConfigError, "unapproved durable policy change"):
+            self._policy(plan, event)
+
+    def test_policy_gate_rejects_removed_project_or_module(self):
+        config = (self.root / "ci.yml").read_text(encoding="utf-8")
+        plan, event = self._policy_candidate({
+            "ci.yml": config.replace("    tool: fixtures/tool/root\n", "")})
+        self.assertNotIn("tool", [row["project"] for row in plan["host_checks"]["decisions"]])
+        with self.assertRaisesRegex(ConfigError, "unapproved durable policy change: ci.yml"):
+            self._policy(plan, event)
+        plan, event = self._policy_candidate({}, remove=("modules/release",))
+        self.assertNotIn({"module": "release"}, plan["modules"]["include"])
+        with self.assertRaisesRegex(ConfigError, "unapproved durable policy change: modules/release/ci.yml"):
+            self._policy(plan, event)
+
+    def test_policy_gate_rejects_added_module_and_changed_dependencies(self):
+        plan, event = self._policy_candidate({
+            "modules/extra/ci.yml": "schema: 1\nid: extra\nkind: python\n",
+            "modules/extra/pyproject.toml": '[project]\nname = "extra"\nversion = "1.0"\n',
+        })
+        self.assertIn({"module": "extra"}, plan["modules"]["include"])
+        with self.assertRaisesRegex(ConfigError, "unapproved durable policy change: modules/extra/ci.yml"):
+            self._policy(plan, event)
+        path = "modules/release/pyproject.toml"
+        self._git("checkout", "--detach", self.head)
+        text = (self.root / path).read_text(encoding="utf-8")
+        plan, event = self._policy_candidate({path: text + "\n# changed dependency policy\n"})
+        with self.assertRaisesRegex(ConfigError, "unapproved durable policy change"):
+            self._policy(plan, event)
+
+    def test_policy_gate_rejects_test_root_and_module_impact_changes(self):
+        path = "fixtures/tool/root/ci.yml"
+        config = (self.root / path).read_text(encoding="utf-8")
+        plan, event = self._policy_candidate({
+            path: config.replace("tests: tests", "tests: alternate"),
+            "fixtures/tool/root/alternate/test_tool.py": "import unittest\n",
+        })
+        with self.assertRaisesRegex(ConfigError, "unapproved durable policy change"):
+            self._policy(plan, event)
+        self._git("checkout", "--detach", self.head)
+        path = "modules/release/ci.yml"
+        config = (self.root / path).read_text(encoding="utf-8")
+        plan, event = self._policy_candidate({path: config + "impact: full\n"})
+        with self.assertRaisesRegex(ConfigError, "unapproved durable policy change"):
+            self._policy(plan, event)
+
+    def test_policy_gate_rejects_target_policy_divergence_and_missing_target(self):
+        self._git("checkout", "--detach", self.base)
+        path = self.root / "fixtures/tool/root/ci.yml"
+        with path.open("a", encoding="utf-8") as stream:
+            stream.write("\n# target policy change\n")
+        target = self._commit("target policy change")
+        self._git("checkout", "--detach", self.head)
+        event = self._pr()
+        event["pull_request"]["base"]["sha"] = target
+        plan = self._plan(event)
+        self.assertEqual(self.base, plan["source"]["comparison_base"])
+        with self.assertRaisesRegex(ConfigError, "unapproved durable policy change"):
+            self._policy(plan, event)
+        event["pull_request"]["base"]["sha"] = "a" * 40
+        plan = self._plan(event)
+        with self.assertRaisesRegex(ConfigError, "cannot read committed configuration inventory"):
+            self._policy(plan, event)
+
+    def test_policy_gate_rejects_non_pr_and_tampered_plan(self):
+        event = self._pr()
+        plan = self._plan(event)
+        plan["scope"] = "full"
+        with self.assertRaisesRegex(ConfigError, "digest mismatch"):
+            self._policy(plan, event)
+        with self.assertRaisesRegex(ConfigError, "requires a pull request"):
+            ci.verify_consumer_policy(self.root, plan, "workflow_dispatch", {},
+                                      event_sha=self.head, repository_id=REPOSITORY_ID,
+                                      source_ref="refs/heads/dev")
+
+    def _policy(self, plan, event):
+        return ci.verify_consumer_policy(
+            self.root, plan, "pull_request", event, event_sha=self.policy_event_sha,
+            repository_id=REPOSITORY_ID, source_ref=PR_REF)
+
+    def _policy_candidate(self, updates, *, remove=()):
+        self._git("checkout", "--detach", self.head)
+        for name, value in updates.items():
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(value, encoding="utf-8")
+        for name in remove:
+            self._git("rm", "-r", name)
+        head = self._commit("candidate policy")
+        self._git("checkout", "--detach", self.base)
+        self._git("merge", "--no-ff", "--no-edit", head)
+        merge = self._git("rev-parse", "HEAD")
+        self._git("checkout", "--detach", head)
+        self.policy_event_sha = merge
+        event = self._pr(draft=False)
+        event["pull_request"]["head"]["sha"] = head
+        plan = ci.plan_consumer(self.root, "pull_request", event, event_sha=merge,
+                                repository_id=REPOSITORY_ID, source_ref=PR_REF)
+        return plan, event
 
     def _variant(self, paths, *, baseline_updates=None, draft=True):
         self._git("checkout", "--detach", self.base)
